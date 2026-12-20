@@ -66,6 +66,9 @@ class FakeSpotify:
     def play(self, device_id, uri, position_ms):
         self.played.append((device_id, uri, position_ms))
 
+    def devices(self):
+        return []
+
 
 class FakeDeezer:
     """Konfigurowalna atrapa Deezera."""

@@ -7,13 +7,15 @@ import threading
 from typing import Callable
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field, model_validator
 
 from digger.batches import get_batch, start_batch
 from digger.clients import make_clients, make_raw_client
 from digger.config import Settings, load_settings
 from digger.db import connect
+from digger.decisions import AlreadyDecided, batch_summary, record_decision
+from digger.http import ApiError
 from digger.profile import import_profile
 from digger.spotify.auth import NotConnected, TokenStore, authorize_url, make_pkce_pair
 from digger.streams import classify_profile
@@ -78,6 +80,16 @@ class BatchBody(BaseModel):
     stream: str
     bpm_min: float | None = None
     bpm_max: float | None = None
+
+
+class DecisionBody(BaseModel):
+    action: str
+
+
+class PlayBody(BaseModel):
+    device_id: str
+    uri: str
+    position_ms: int = Field(ge=0)
 
 
 def read_settings(conn: sqlite3.Connection) -> dict:
@@ -198,6 +210,40 @@ def create_app(settings: Settings, conn_factory: Callable[[], sqlite3.Connection
         if b is None:
             raise HTTPException(status_code=404, detail="Nie ma takiej porcji")
         return b
+
+    @app.post("/api/batches/{batch_id}/items/{position}/decision", status_code=204)
+    def decide(batch_id: int, position: int, body: DecisionBody):
+        sp = state.clients[0]
+        try:
+            with state.lock:
+                record_decision(state.conn, sp, batch_id, position, body.action)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except AlreadyDecided:
+            raise HTTPException(status_code=409, detail="Ta pozycja ma już decyzję")
+        except ApiError as exc:
+            raise HTTPException(status_code=502, detail=f"Spotify nie przyjął zmiany (HTTP {exc.status}) — spróbuj jeszcze raz")
+        return Response(status_code=204)
+
+    @app.get("/api/batches/{batch_id}/summary")
+    def summary(batch_id: int):
+        return batch_summary(state.conn, batch_id)
+
+    # --- odtwarzanie ----------------------------------------------------------------
+    @app.post("/api/player/play", status_code=204)
+    def play(body: PlayBody):
+        try:
+            state.clients[0].play(body.device_id, body.uri, body.position_ms)
+        except ApiError as exc:
+            raise HTTPException(status_code=502, detail=f"Spotify nie uruchomił odtwarzania (HTTP {exc.status})")
+        return Response(status_code=204)
+
+    @app.get("/api/player/devices")
+    def devices():
+        return [{"id": d["id"], "name": d["name"], "is_active": d.get("is_active", False)}
+                for d in state.clients[0].devices() if d.get("id")]
 
     return app
 
