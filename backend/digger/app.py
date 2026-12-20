@@ -8,9 +8,10 @@ from typing import Callable
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, model_validator
 
-from digger.clients import make_clients
+from digger.batches import get_batch, start_batch
+from digger.clients import make_clients, make_raw_client
 from digger.config import Settings, load_settings
 from digger.db import connect
 from digger.profile import import_profile
@@ -31,6 +32,7 @@ class AppState:
         self.pending_states: dict[str, str] = {}
         self.lock = threading.RLock()
         self._clients = clients
+        self._injected = clients is not None
 
     @property
     def clients(self):
@@ -38,6 +40,14 @@ class AppState:
         if self._clients is None:
             self._clients = make_clients(self.conn, self.settings, self.store)
         return self._clients
+
+    def clients_for(self, conn: sqlite3.Connection):
+        """Klienci dla wątku w tle: własne połączenie (cache), wspólny TokenStore (jeden refresh naraz)."""
+        if self._clients is not None and self._injected:
+            sp, dz, mb = self._clients
+            return sp, dz, mb, None
+        sp, dz, mb = make_clients(conn, self.settings, self.store)
+        return sp, dz, mb, make_raw_client(conn)
 
 
 class ImportBody(BaseModel):
@@ -47,6 +57,35 @@ class ImportBody(BaseModel):
 class ArtistPatch(BaseModel):
     stream: str | None = None
     rap_unlocked: bool | None = None
+
+
+DEFAULT_SETTINGS = {"start_pct": 35, "bpm_min": 122, "bpm_max": 135}
+
+
+class SettingsBody(BaseModel):
+    start_pct: int = Field(ge=0, le=60)
+    bpm_min: float = Field(ge=60, le=200)
+    bpm_max: float = Field(ge=60, le=200)
+
+    @model_validator(mode="after")
+    def _range(self):
+        if self.bpm_min >= self.bpm_max:
+            raise ValueError("bpm_min musi być mniejsze niż bpm_max")
+        return self
+
+
+class BatchBody(BaseModel):
+    stream: str
+    bpm_min: float | None = None
+    bpm_max: float | None = None
+
+
+def read_settings(conn: sqlite3.Connection) -> dict:
+    stored = {r["key"]: r["value"] for r in conn.execute("select key, value from settings")}
+    out = {}
+    for k, default in DEFAULT_SETTINGS.items():
+        out[k] = type(default)(float(stored[k])) if k in stored else default
+    return out
 
 
 _ARTIST_FIELDS = "id, name, stream, is_rap, rap_unlocked, profile_weight"
@@ -128,6 +167,37 @@ def create_app(settings: Settings, conn_factory: Callable[[], sqlite3.Connection
             state.conn.commit()
             row = state.conn.execute(f"select {_ARTIST_FIELDS} from artist where id = ?", (artist_id,)).fetchone()
         return dict(row)
+
+    # --- ustawienia i porcje ------------------------------------------------------
+    @app.get("/api/settings")
+    def get_settings():
+        return read_settings(state.conn)
+
+    @app.put("/api/settings")
+    def put_settings(body: SettingsBody):
+        with state.lock:
+            for k, v in body.model_dump().items():
+                state.conn.execute("insert or replace into settings(key, value) values (?, ?)", (k, str(v)))
+            state.conn.commit()
+        return read_settings(state.conn)
+
+    @app.post("/api/batches")
+    def create_batch(body: BatchBody):
+        if body.stream not in ("electronic", "polish"):
+            raise HTTPException(status_code=422, detail="Porcja może być tylko z nurtu electronic albo polish")
+        cfg = read_settings(state.conn)
+        lo = body.bpm_min if body.bpm_min is not None else cfg["bpm_min"]
+        hi = body.bpm_max if body.bpm_max is not None else cfg["bpm_max"]
+        if lo >= hi:
+            raise HTTPException(status_code=422, detail="bpm_min musi być mniejsze niż bpm_max")
+        return {"id": start_batch(state, body.stream, lo, hi)}
+
+    @app.get("/api/batches/{batch_id}")
+    def read_batch(batch_id: int):
+        b = get_batch(state.conn, batch_id)
+        if b is None:
+            raise HTTPException(status_code=404, detail="Nie ma takiej porcji")
+        return b
 
     return app
 

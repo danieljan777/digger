@@ -13,7 +13,7 @@ SEED_WEIGHT = 5
 LIBRARY_WEIGHT = 1
 
 
-def _track_row(t: dict) -> tuple:
+def track_row(t: dict) -> tuple:
     album = t.get("album") or {}
     images = album.get("images") or []
     return (
@@ -76,7 +76,7 @@ def import_profile(conn: sqlite3.Connection, sp, seed_playlist_id: str | None) -
             "insert into track(spotify_id, uri, isrc, title, artists_json, album, release_date, duration_ms, "
             "cover_url, profile_weight) values (?,?,?,?,?,?,?,?,?,?) "
             "on conflict(spotify_id) do update set profile_weight = excluded.profile_weight",
-            (*_track_row(t), track_w[tid]))
+            (*track_row(t), track_w[tid]))
         names = [a.get("name", "") for a in t.get("artists", [])]
         conn.execute("insert or ignore into known_track(norm_key, spotify_id) values (?, ?)",
                      (norm_key(names, t.get("name", "")), tid))
