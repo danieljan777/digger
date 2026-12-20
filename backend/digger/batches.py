@@ -10,7 +10,7 @@ from typing import Callable, Iterable
 from urllib.parse import urlparse
 
 from digger.http import ApiError
-from digger.normalize import norm_key
+from digger.normalize import fold, norm_key
 from digger.profile import track_row
 from digger.ranking import compose_batch, filter_candidates, source_weight
 from digger.sources import (Candidate, SourceContext, from_favorites_new, from_labels, from_remixers, from_similar,
@@ -99,6 +99,7 @@ class _Builder:
         self.weights = {(r["type"], r["value"]): source_weight(r["hits"], r["tries"]) for r in self.conn.execute(
             "select type, value, hits, tries from source where stream = ? and tries > 0", (self.stream,))}
         self.saved: list[Candidate] = []
+        self.excluded = {fold(r[0]) for r in self.conn.execute("select name from artist where stream = 'excluded'")}
 
     # źródła
     def collect(self, source_type: str, make: Callable[[], Iterable[Candidate]]) -> list[Candidate]:
@@ -134,13 +135,14 @@ class _Builder:
         exclude_ids = self.judged | {c.track["id"] for c in self.saved}
         exclude_keys = self.known | {norm_key([a["name"] for a in c.track["artists"]], c.track["name"])
                                      for c in self.saved}
+        cands = [c for c in cands if not any(fold(a["name"]) in self.excluded for a in c.track["artists"])]
         pool = filter_candidates(cands, known_keys=exclude_keys, judged_ids=exclude_ids, stream=self.stream,
                                  bpm_range=None, bpm_of=lambda _: None)
         self._register(pool)
         if self.stream == "electronic":
             # najpierw wstępny wybór bez BPM, tylko dla niego liczymy tempo (to najdroższy krok)
             shortlist = compose_batch(pool, weights=self.weights, size=tempo_budget, stream="polish",
-                                      bpm_of=lambda _: None, today=self.ctx.today)
+                                      bpm_of=lambda _: None, today=self.ctx.today, already=self.saved)
             for c in shortlist:
                 ensure_tempo(self.conn, self.ctx.dz, self.ctx.raw, self.track_ids[c.track["id"]])
             analyzed = {c.track["id"] for c in shortlist}
@@ -148,7 +150,7 @@ class _Builder:
             pool = filter_candidates(pool, known_keys=exclude_keys, judged_ids=exclude_ids, stream=self.stream,
                                      bpm_range=self.bpm_range, bpm_of=self.bpm_of)
         return compose_batch(pool, weights=self.weights, size=size, stream=self.stream, bpm_of=self.bpm_of,
-                             today=self.ctx.today)
+                             today=self.ctx.today, already=self.saved)
 
     def save(self, chosen: list[Candidate]) -> None:
         for c in chosen:

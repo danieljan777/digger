@@ -81,9 +81,14 @@ def _tiers(cands: list[Candidate], weights: dict[Key, float]) -> tuple[list, lis
 
 
 def compose_batch(cands: list[Candidate], *, weights: dict[Key, float], size: int = 20, stream: str,
-                  bpm_of: Callable[[str], float | None], today: date) -> list[Candidate]:
-    """Skład porcji. `weights` zawiera tylko źródła już próbowane (tries > 0); brak klucza = źródło nowe."""
+                  bpm_of: Callable[[str], float | None], today: date,
+                  already: Iterable[Candidate] = ()) -> list[Candidate]:
+    """Skład porcji. `weights` zawiera tylko źródła już próbowane (tries > 0); brak klucza = źródło nowe.
+
+    `already` to pozycje wybrane wcześniej w tej samej porcji (faza A) — liczą się do limitów, ale nie do `size`.
+    """
     cands = sorted(cands, key=lambda c: c.track["id"])
+    already = list(already)
     chosen: list[Candidate] = []
     chosen_ids: set[str] = set()
     per_artist: dict[str, int] = {}
@@ -105,7 +110,6 @@ def compose_batch(cands: list[Candidate], *, weights: dict[Key, float], size: in
                 * REPEAT_DAMPING ** per_value.get(c.source_value, 0))
 
     def take(pool: list[Candidate], quota: int) -> None:
-        nonlocal unknown_bpm
         for _ in range(quota):
             if len(chosen) >= size:
                 return
@@ -114,15 +118,22 @@ def compose_batch(cands: list[Candidate], *, weights: dict[Key, float], size: in
                 return
             best = min(options, key=lambda c: (-score(c), c.track["id"]))
             chosen.append(best)
-            chosen_ids.add(best.track["id"])
-            aid = best.track["artists"][0]["id"]
-            per_artist[aid] = per_artist.get(aid, 0) + 1
-            per_value[best.source_value] = per_value.get(best.source_value, 0) + 1
-            if stream == "electronic" and bpm_of(best.track["id"]) is None:
-                unknown_bpm += 1
+            count(best)
 
+    def count(c: Candidate) -> None:
+        nonlocal unknown_bpm
+        chosen_ids.add(c.track["id"])
+        aid = c.track["artists"][0]["id"]
+        per_artist[aid] = per_artist.get(aid, 0) + 1
+        per_value[c.source_value] = per_value.get(c.source_value, 0) + 1
+        if stream == "electronic" and bpm_of(c.track["id"]) is None:
+            unknown_bpm += 1
+
+    for c in already:
+        count(c)
     fav, top, mid, explore = _tiers(cands, weights)
-    take(fav, round(FAV_SHARE * size))
+    fav_before = sum(1 for c in already if c.source_type == "fav_new")
+    take(fav, max(0, round(FAV_SHARE * (size + len(already))) - fav_before))
     rest = size - len(chosen)
     q_top, q_mid = round(TOP_SHARE * rest), round(MID_SHARE * rest)
     take(top, q_top)
