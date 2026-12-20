@@ -108,6 +108,10 @@ _ARTIST_FIELDS = "id, name, stream, is_rap, rap_unlocked, profile_weight"
 def create_app(settings: Settings, conn_factory: Callable[[], sqlite3.Connection], clients=None) -> FastAPI:
     app = FastAPI(title="Digger")
     state = AppState(settings, conn_factory, clients)
+    # porcje „w budowie” po restarcie serwera nie mają już wątku — zamykamy je, żeby nie blokowały nowych
+    state.conn.execute("update batch set status = 'failed', notes = trim(coalesce(notes, '') || "
+                       "' przerwana: serwer został zatrzymany') where status = 'building'")
+    state.conn.commit()
     app.state.digger = state
 
     @app.exception_handler(NotConnected)
@@ -204,7 +208,10 @@ def create_app(settings: Settings, conn_factory: Callable[[], sqlite3.Connection
         hi = body.bpm_max if body.bpm_max is not None else cfg["bpm_max"]
         if lo >= hi:
             raise HTTPException(status_code=422, detail="bpm_min musi być mniejsze niż bpm_max")
-        return {"id": start_batch(state, body.stream, lo, hi)}
+        with state.lock:
+            if state.conn.execute("select 1 from batch where status = 'building'").fetchone():
+                raise HTTPException(status_code=409, detail="Poprzednia porcja jeszcze się buduje — poczekaj chwilę")
+            return {"id": start_batch(state, body.stream, lo, hi)}
 
     @app.get("/api/batches/{batch_id}")
     def read_batch(batch_id: int):

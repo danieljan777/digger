@@ -124,7 +124,7 @@ export default function Batch() {
               onChange={(e) => setSettings({ ...settings, start_pct: Number(e.target.value) })} />
           </fieldset>
         )}
-        <button className="btn" onClick={start} disabled={busy || !settings}>
+        <button className="btn" onClick={start} disabled={busy || !settings || batch?.status === 'building'}>
           {batch ? 'Kolejna porcja' : 'Nowa porcja'}
         </button>
       </div>

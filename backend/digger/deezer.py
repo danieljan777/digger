@@ -5,6 +5,19 @@ from digger.http import ApiClient
 from digger.normalize import fold
 
 
+def deezer_body_error(data: dict) -> str | None:
+    """Deezer zgłasza błędy w odpowiedzi 200: 4 = limit zapytań, 700 = serwis zajęty, 800 = brak danych."""
+    err = data.get("error")
+    if not isinstance(err, dict):
+        return None
+    code = err.get("code")
+    if code in (4, 700):
+        return "retry"
+    if code == 800:
+        return None  # zwykła odpowiedź „nie ma” — można ją zapamiętać
+    return "fail"
+
+
 class DeezerApi:
     def __init__(self, client: ApiClient):
         self.c = client

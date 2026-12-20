@@ -10,6 +10,24 @@ from typing import Callable
 import httpx
 
 BACKOFF = (0.5, 1, 2, 4)
+MAX_RETRY_AFTER_S = 30  # dłużej nie czekamy w miejscu — zgłaszamy 429, porcja zapisze to w notatkach
+
+
+class _Limiter:
+    """Odstęp między zapytaniami do jednego hosta — wspólny dla wszystkich klientów i wątków."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.last = 0.0
+
+
+_LIMITERS: dict[str, _Limiter] = {}
+_LIMITERS_LOCK = threading.Lock()
+
+
+def _limiter_for(base_url: str) -> _Limiter:
+    with _LIMITERS_LOCK:
+        return _LIMITERS.setdefault(base_url, _Limiter())
 
 
 class ApiError(Exception):
@@ -32,6 +50,7 @@ class ApiClient:
         auth: Callable[[], str] | None = None,
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        body_error: Callable[[dict], str | None] | None = None,
     ):
         self.conn = conn
         self.base_url = base_url.rstrip("/")
@@ -39,8 +58,8 @@ class ApiClient:
         self.cache_ttl_s = cache_ttl_s
         self.auth = auth
         self.sleep = sleep
-        self._last = 0.0
-        self._lock = threading.Lock()
+        self.body_error = body_error  # "retry" / "fail" dla błędów zgłaszanych w treści odpowiedzi 200
+        self._limiter = _limiter_for(self.base_url) if min_interval_s > 0 else _Limiter()
         self._http = httpx.Client(transport=transport, timeout=20.0, headers={"User-Agent": user_agent},
                                   follow_redirects=True)
 
@@ -52,8 +71,18 @@ class ApiClient:
             row = self.conn.execute("select body, expires_at from cache_http where key = ?", (key,)).fetchone()
             if row and row["expires_at"] > time.time():
                 return json.loads(row["body"])
-        resp = self._request("GET", self.base_url + path, params=params)
-        data = resp.json() if resp.content else {}
+        url = self.base_url + path
+        backoff = list(BACKOFF)
+        while True:
+            resp = self._request("GET", url, params=params)
+            data = resp.json() if resp.content else {}
+            verdict = self.body_error(data) if self.body_error and isinstance(data, dict) else None
+            if verdict is None:
+                break
+            if verdict == "retry" and backoff:
+                self.sleep(backoff.pop(0))
+                continue
+            raise ApiError(503 if verdict == "retry" else 502, url, json.dumps(data)[:500])
         if key is not None:
             self.conn.execute(
                 "insert or replace into cache_http(key, body, expires_at) values (?, ?, ?)",
@@ -73,12 +102,13 @@ class ApiClient:
 
     # --- wewnętrzne ----------------------------------------------------------
     def _throttle(self) -> None:
-        with self._lock:
-            if self.min_interval_s > 0:
-                wait = self.min_interval_s - (time.monotonic() - self._last)
+        lim = self._limiter
+        with lim.lock:
+            if self.min_interval_s > 0 and lim.last:
+                wait = self.min_interval_s - (time.monotonic() - lim.last)
                 if wait > 0:
                     self.sleep(wait)
-            self._last = time.monotonic()
+            lim.last = time.monotonic()
 
     def _request(self, method: str, url: str, **kw) -> httpx.Response:
         backoff = list(BACKOFF)
@@ -99,7 +129,10 @@ class ApiClient:
                 rate_limited += 1
                 if rate_limited > 5:
                     raise ApiError(429, url, resp.text[:500])
-                self.sleep(int(resp.headers.get("Retry-After") or 1))
+                retry_after = int(resp.headers.get("Retry-After") or 1)
+                if retry_after > MAX_RETRY_AFTER_S:
+                    raise ApiError(429, url, f"Retry-After {retry_after} s")
+                self.sleep(retry_after)
                 continue
             if resp.status_code >= 500:
                 if not backoff:

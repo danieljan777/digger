@@ -115,3 +115,84 @@ def test_excluded_artist_never_offered(db, ctx, monkeypatch):
     bid = new_batch(db, "electronic", 122, 135)
     build_batch(ctx, bid)
     assert all("Banned" not in i["track"]["artists"] for i in get_batch(db, bid)["items"])
+
+
+# --- 5. bardzo długi Retry-After nie zawiesza aplikacji ------------------------------
+# --- 7. błędy Deezera w treści 200 nie trafiają do cache; jeden limiter na host; jedna porcja naraz
+
+import httpx  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from digger.app import create_app  # noqa: E402
+from digger.deezer import deezer_body_error  # noqa: E402
+from digger.http import ApiClient  # noqa: E402
+
+
+def test_long_retry_after_raises_instead_of_sleeping(client_factory, respx_mock):
+    respx_mock.get("https://api.test/x").mock(return_value=httpx.Response(429, headers={"Retry-After": "3600"}))
+    c, sleeps = client_factory()
+    with pytest.raises(ApiError) as e:
+        c.get_json("/x")
+    assert e.value.status == 429 and sleeps == []
+
+
+def test_deezer_quota_error_is_retried_and_never_cached(client_factory, respx_mock):
+    route = respx_mock.get("https://api.test/x").mock(side_effect=[
+        httpx.Response(200, json={"error": {"type": "Exception", "message": "Quota limit exceeded", "code": 4}}),
+        httpx.Response(200, json={"data": [1]}),
+        httpx.Response(200, json={"data": [2]})])
+    c, sleeps = client_factory(cache_ttl_s=3600, body_error=deezer_body_error)
+    assert c.get_json("/x") == {"data": [1]} and len(sleeps) == 1
+    assert c.get_json("/x") == {"data": [1]} and route.call_count == 2  # dobra odpowiedź z cache
+
+
+def test_deezer_other_error_raises_and_is_not_cached(client_factory, respx_mock):
+    route = respx_mock.get("https://api.test/y").mock(side_effect=[
+        httpx.Response(200, json={"error": {"type": "Exception", "message": "boom", "code": 100}}),
+        httpx.Response(200, json={"data": [3]})])
+    c, _ = client_factory(cache_ttl_s=3600, body_error=deezer_body_error)
+    with pytest.raises(ApiError):
+        c.get_json("/y")
+    assert c.get_json("/y") == {"data": [3]} and route.call_count == 2
+
+
+def test_deezer_no_data_is_a_normal_answer(client_factory, respx_mock):
+    body = {"error": {"type": "DataException", "message": "no data", "code": 800}}
+    respx_mock.get("https://api.test/z").mock(return_value=httpx.Response(200, json=body))
+    c, _ = client_factory(cache_ttl_s=3600, body_error=deezer_body_error)
+    assert c.get_json("/z") == body
+
+
+def test_clients_for_same_host_share_the_rate_limit(db, respx_mock):
+    respx_mock.get("https://shared.test/x").mock(return_value=httpx.Response(200, json={}))
+    s1, s2 = [], []
+    a = ApiClient(db, base_url="https://shared.test", min_interval_s=5, sleep=s1.append)
+    b = ApiClient(db, base_url="https://shared.test", min_interval_s=5, sleep=s2.append)
+    a.get_json("/x")
+    b.get_json("/x")
+    assert s1 == [] and len(s2) == 1 and s2[0] > 4
+
+
+def _app(tmp_path):
+    st = load_settings({"SPOTIFY_CLIENT_ID": "x", "MB_CONTACT": "https://x", "DIGGER_DB": str(tmp_path / "a.db")})
+    return st, lambda: create_app(st, lambda: connect(st.db_path), clients=(None, None, None))
+
+
+def test_only_one_batch_builds_at_a_time(tmp_path):
+    st, make = _app(tmp_path)
+    client = TestClient(make())
+    conn = connect(st.db_path)
+    conn.execute("insert into batch(stream, status, bpm_min, bpm_max, notes, created_at) "
+                 "values ('electronic', 'building', 122, 135, '', '2026-12-20')")
+    conn.commit()
+    assert client.post("/api/batches", json={"stream": "polish"}).status_code == 409
+
+
+def test_batches_left_building_are_failed_on_startup(tmp_path):
+    st, make = _app(tmp_path)
+    conn = connect(st.db_path)
+    conn.execute("insert into batch(stream, status, bpm_min, bpm_max, notes, created_at) "
+                 "values ('electronic', 'building', 122, 135, '', '2026-12-20')")
+    conn.commit()
+    make()
+    assert conn.execute("select status from batch").fetchone()[0] == "failed"
