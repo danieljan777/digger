@@ -73,20 +73,32 @@ def _dedupe_versions(tracks: list[dict]) -> list[dict]:
 
 def release_tracks(ctx: SourceContext, spotify_album: dict) -> list[dict]:
     album = _album_info(spotify_album)
+    tracks = None
     if not ctx.settings.album_tracks_via_deezer:
-        tracks = ctx.sp.album_tracks(spotify_album["id"])
-    else:
-        artist = (spotify_album.get("artists") or [{}])[0].get("name", "")
-        hits = ctx.dz.search_track(artist, spotify_album.get("name", ""))
-        tracks = []
-        if hits:
-            for dt in ctx.dz.album_tracks(hits[0]["album"]["id"]):
-                m = match_to_spotify(ctx.sp, artist=(dt.get("artist") or {}).get("name", artist),
-                                     title=dt.get("title", ""), duration_ms=(dt.get("duration") or 0) * 1000 or None,
-                                     isrc=dt.get("isrc"))
-                if m:
-                    tracks.append(m)
+        try:
+            tracks = ctx.sp.album_tracks(spotify_album["id"])
+        except ApiError as exc:
+            if exc.status != 429:  # dzienny limit Spotify → lista utworów z Deezera
+                raise
+    if tracks is None:
+        tracks = _deezer_album_tracks(ctx, spotify_album)
     return [{**t, "album": album} for t in _dedupe_versions(tracks)]
+
+
+def _deezer_album_tracks(ctx: SourceContext, spotify_album: dict) -> list[dict]:
+    artist = (spotify_album.get("artists") or [{}])[0].get("name", "")
+    hits = ctx.dz.search_track(artist, spotify_album.get("name", ""))
+    hit = next((h for h in hits if fold((h.get("artist") or {}).get("name", "")) == fold(artist)), None)
+    if not hit:
+        return []
+    tracks = []
+    for dt in ctx.dz.album_tracks(hit["album"]["id"]):
+        m = match_to_spotify(ctx.sp, artist=(dt.get("artist") or {}).get("name", artist),
+                             title=dt.get("title", ""), duration_ms=(dt.get("duration") or 0) * 1000 or None,
+                             isrc=dt.get("isrc"))
+        if m:
+            tracks.append(m)
+    return tracks
 
 
 def _artist_releases(ctx: SourceContext, spotify_artist_id: str, months: int) -> list[dict]:

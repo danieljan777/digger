@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 from collections import defaultdict
 
 from digger.http import ApiError
 from digger.normalize import norm_key
 
+log = logging.getLogger(__name__)
 RANGE_WEIGHTS = {"short_term": 4, "medium_term": 3, "long_term": 2}
 SEED_WEIGHT = 5
 LIBRARY_WEIGHT = 1
@@ -61,7 +63,11 @@ def import_profile(conn: sqlite3.Connection, sp, seed_playlist_id: str | None) -
         except ApiError:
             continue  # cudze playlisty: API nie zwraca ich zawartości
 
-    genres = {a["id"]: a.get("genres", []) for a in sp.artists(list(artist_names))}
+    try:
+        genres = {a["id"]: a.get("genres", []) for a in sp.artists(list(artist_names))}
+    except ApiError as exc:  # tryb deweloperski Spotify: /artists bywa niedostępne — gatunki uzupełni Deezer
+        log.warning("Brak gatunków ze Spotify: %s", exc)
+        genres = {}
 
     conn.execute("update artist set profile_weight = 0")
     conn.execute("update track set profile_weight = 0")

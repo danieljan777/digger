@@ -1,7 +1,16 @@
 import pytest
 
 from digger.db import connect
+import digger.http as http_mod
 from digger.http import ApiClient
+
+
+@pytest.fixture(autouse=True)
+def _reset_http_globals():
+    """Limitery i blokady dziennych limitów są globalne dla procesu — każdy test zaczyna od czystej karty."""
+    http_mod._BLOCKED.clear()
+    http_mod._LIMITERS.clear()
+    yield
 
 
 @pytest.fixture

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import threading
 import time
@@ -23,6 +24,16 @@ class _Limiter:
 
 _LIMITERS: dict[str, _Limiter] = {}
 _LIMITERS_LOCK = threading.Lock()
+
+
+# Dzienne limity (np. Spotify w trybie deweloperskim: 429 QUOTA_EXCEEDED, Retry-After ~24 h) — pamiętamy blokadę
+# per trasa (id w ścieżce zamienione na *), żeby nie pytać ponownie i od razu przejść na zapasowe źródło.
+_BLOCKED: dict[str, float] = {}
+_ID_SEGMENT = re.compile(r"/(?:[A-Za-z0-9]{22}|\d+)(?=/|$)")
+
+
+def _route_key(url: str) -> str:
+    return _ID_SEGMENT.sub("/*", url.split("?", 1)[0])
 
 
 def _limiter_for(base_url: str) -> _Limiter:
@@ -111,6 +122,9 @@ class ApiClient:
             lim.last = time.monotonic()
 
     def _request(self, method: str, url: str, **kw) -> httpx.Response:
+        route = _route_key(url)
+        if _BLOCKED.get(route, 0) > time.time():
+            raise ApiError(429, url, "dzienny limit wyczerpany — spróbuj jutro")
         backoff = list(BACKOFF)
         rate_limited = 0
         while True:
@@ -131,6 +145,7 @@ class ApiClient:
                     raise ApiError(429, url, resp.text[:500])
                 retry_after = int(resp.headers.get("Retry-After") or 1)
                 if retry_after > MAX_RETRY_AFTER_S:
+                    _BLOCKED[route] = time.time() + retry_after
                     raise ApiError(429, url, f"Retry-After {retry_after} s")
                 self.sleep(retry_after)
                 continue

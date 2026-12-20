@@ -159,7 +159,8 @@ def test_per_seed_error_is_skipped(ctx, deezer):
 
 def test_release_tracks_via_deezer(ctx, catalog, deezer):
     ctx.settings = settings(ALBUM_TRACKS_VIA_DEEZER="true")
-    deezer.search_results["Tinlicker|Reborn"] = [{"id": 9, "album": {"id": 500}}]
+    deezer.search_results["Tinlicker|Reborn"] = [{"id": 8, "artist": {"name": "Ktoś inny"}, "album": {"id": 400}},
+                                                  {"id": 9, "artist": {"name": "Tinlicker"}, "album": {"id": 500}}]
     deezer.albums[500] = {"tracks": [{"title": "Reborn (Extended Mix)", "duration": 360, "artist": {"name": "Tinlicker"}},
                                      {"title": "Reborn - Edit", "duration": 200, "artist": {"name": "Tinlicker"}}]}
     catalog.search_results['artist:"Tinlicker" track:"Reborn"'] = [
