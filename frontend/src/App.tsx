@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { authStatus, listArtists, onDisconnected } from './api'
+import Batch from './screens/Batch'
 import Onboarding from './screens/Onboarding'
 import Streams from './screens/Streams'
 
@@ -14,10 +15,6 @@ function Connect() {
       <p className="dim small">Potrzebne konto Premium. Digger działa tylko na tym komputerze.</p>
     </section>
   )
-}
-
-function ListenPlaceholder() {
-  return <p className="dim">Odsłuch pojawi się tutaj.</p>
 }
 
 export default function App() {
@@ -67,7 +64,7 @@ export default function App() {
           Importuj gust ponownie
         </button>
       </header>
-      {view === 'listen' ? <ListenPlaceholder /> : <Streams />}
+      {view === 'listen' ? <Batch /> : <Streams />}
     </main>
   )
 }

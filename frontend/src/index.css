@@ -106,3 +106,46 @@ p { max-width: 62ch; margin: 0 0 1rem; }
 .artist select { background: var(--surface-2); border: 0; border-radius: 6px; padding: 0.15rem 0.4rem; font-size: var(--step--1); }
 .tag { font-size: var(--step--1); color: var(--coral); }
 .empty { padding: 0 1rem 0.75rem; color: var(--dim); font-size: var(--step--1); }
+
+/* --- odsłuch ------------------------------------------------------------------ */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+kbd {
+  font-family: var(--body); font-size: 0.8em; font-weight: 700; padding: 0.05em 0.45em; border-radius: 5px;
+  background: rgb(0 0 0 / 0.18); border: 1px solid rgb(255 255 255 / 0.15);
+}
+.controls { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem 1.75rem; margin-bottom: 1.5rem; }
+.segmented { display: inline-flex; background: var(--surface); border-radius: 999px; padding: 0.25rem; }
+.seg { background: none; border: 0; border-radius: 999px; padding: 0.45rem 1rem; color: var(--dim); cursor: pointer; font-weight: 500; }
+.seg[aria-checked='true'] { background: var(--accent); color: var(--night); font-weight: 700; }
+.range { border: 0; margin: 0; padding: 0; display: grid; gap: 0.2rem; min-width: 12rem; }
+.range legend { font-size: var(--step--1); color: var(--dim); padding: 0; margin-bottom: 0.2rem; }
+.range input { accent-color: var(--amber); width: 100%; }
+.intro { padding: 3rem 0 1rem; }
+.intro h1 { font-size: var(--step-4); }
+.statusbar { color: var(--dim); margin: 0 0 1rem; }
+.waiting { padding: 3rem 0; }
+
+/* karta: okładka jak płyta wyjęta z pudła, reszta spokojna */
+.card { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: start; }
+.cover img, .cover-empty { width: 100%; aspect-ratio: 1; border-radius: 10px; display: block; object-fit: cover; }
+.cover img { box-shadow: 0 30px 60px -25px rgb(0 0 0 / 0.65); }
+.cover-empty { background: repeating-radial-gradient(circle at 50% 50%, var(--surface) 0 3px, var(--surface-2) 3px 5px); }
+.card-body { display: grid; gap: 0.35rem; align-content: start; }
+.artists { margin: 0; color: var(--dim); font-weight: 500; font-size: var(--step-1); }
+.title { font-size: var(--step-3); margin: 0; overflow-wrap: anywhere; }
+.meta { margin: 0.25rem 0 0; color: var(--amber); font-weight: 500; }
+.why { margin: 0.9rem 0 1.4rem; border-left: 3px solid var(--accent); padding-left: 0.8rem; max-width: 52ch; }
+.timeline { position: relative; height: 6px; background: var(--surface); border-radius: 3px; overflow: visible; }
+.timeline-fill { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 3px; transition: width 0.5s linear; }
+.timeline-start { position: absolute; top: -5px; width: 2px; height: 16px; background: var(--amber); border-radius: 1px; }
+.clock { margin: 0.3rem 0 0.8rem; font-variant-numeric: tabular-nums; }
+.transport { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.transport .linkish { margin-left: 0.5rem; }
+.decide { display: grid; grid-template-columns: 1fr 1.6fr; gap: 0.75rem; margin-top: 1.75rem; max-width: 30rem; }
+.decide .btn { justify-content: center; padding: 1rem 1.4rem; font-size: var(--step-1); }
+.summary { padding: 2rem 0; }
+.top-sources { padding-left: 1.2rem; margin: 0 0 1.5rem; }
+@media (max-width: 760px) {
+  .card { grid-template-columns: 1fr; }
+  .cover { max-width: 20rem; }
+}
