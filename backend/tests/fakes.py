@@ -165,3 +165,13 @@ class CatalogSpotify:
 
     def search_tracks(self, q):
         return self.search_results.get(q, [])
+
+
+def cand(artist: str, title: str, *, id: str | None = None, duration_ms: int = 300_000, source_type: str = "similar",
+         source_value: str = "S", release_date: str = "2026-10-01"):
+    from digger.sources import Candidate
+    tid = id or f"{artist}:{title}"
+    track = {"id": tid, "uri": f"spotify:track:{tid}", "name": title, "duration_ms": duration_ms,
+             "artists": [{"id": f"id_{artist}", "name": artist}],
+             "album": {"name": title, "release_date": release_date, "images": []}}
+    return Candidate(track, source_type, source_value, f"powód {source_value}")
