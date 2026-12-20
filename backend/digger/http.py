@@ -75,9 +75,11 @@ class ApiClient:
                                   follow_redirects=True)
 
     # --- publiczne -----------------------------------------------------------
-    def get_json(self, path: str, params: dict | None = None) -> dict:
+    def get_json(self, path: str, params: dict | None = None, ttl: int | None = None) -> dict:
+        """`ttl` nadpisuje domyślny czas cache klienta dla tego zapytania (np. katalog Spotify)."""
+        ttl = self.cache_ttl_s if ttl is None else ttl
         key = None
-        if self.cache_ttl_s > 0:
+        if ttl > 0:
             key = self.base_url + path + "?" + json.dumps(sorted((params or {}).items()), default=str)
             row = self.conn.execute("select body, expires_at from cache_http where key = ?", (key,)).fetchone()
             if row and row["expires_at"] > time.time():
@@ -97,7 +99,7 @@ class ApiClient:
         if key is not None:
             self.conn.execute(
                 "insert or replace into cache_http(key, body, expires_at) values (?, ?, ?)",
-                (key, json.dumps(data), int(time.time()) + self.cache_ttl_s),
+                (key, json.dumps(data), int(time.time()) + ttl),
             )
             self.conn.commit()
         return data

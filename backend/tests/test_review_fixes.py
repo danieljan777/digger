@@ -196,3 +196,40 @@ def test_batches_left_building_are_failed_on_startup(tmp_path):
     conn.commit()
     make()
     assert conn.execute("select status from batch").fetchone()[0] == "failed"
+
+
+# --- 6. katalog Spotify z cache; źródła nie są drenowane do końca --------------------
+
+from digger.spotify.api import SpotifyApi  # noqa: E402
+
+
+def test_spotify_catalog_search_is_cached(client_factory, respx_mock):
+    route = respx_mock.get("https://sp.test/search").mock(
+        return_value=httpx.Response(200, json={"tracks": {"items": [{"id": "a"}]}}))
+    c, _ = client_factory(base_url="https://sp.test")
+    sp = SpotifyApi(c)
+    sp.search_tracks('artist:"X" track:"Y"')
+    assert sp.search_tracks('artist:"X" track:"Y"') == [{"id": "a"}] and route.call_count == 1
+
+
+def test_spotify_user_data_is_not_cached(client_factory, respx_mock):
+    route = respx_mock.get("https://sp.test/me/top/artists").mock(return_value=httpx.Response(200, json={"items": []}))
+    c, _ = client_factory(base_url="https://sp.test")
+    sp = SpotifyApi(c)
+    sp.top_artists("short_term")
+    sp.top_artists("short_term")
+    assert route.call_count == 2
+
+
+def test_collect_stops_pulling_after_limit(db, ctx):
+    pulled = []
+
+    def endless():
+        i = 0
+        while True:
+            pulled.append(i)
+            yield cand(f"E{i}", "t")
+            i += 1
+    b = batches._Builder(ctx, new_batch(db, "electronic", 122, 135))
+    got = b.collect("similar", endless, limit=7)
+    assert len(got) == 7 and len(pulled) == 7

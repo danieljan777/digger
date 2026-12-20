@@ -16,15 +16,18 @@ def pad_date(d: str) -> str:
     return "-".join(parts[:3])
 
 
+CATALOG_TTL_S = 86400  # katalog (wyszukiwanie, albumy) zmienia się wolno, a limity trybu deweloperskiego są małe
+
+
 class SpotifyApi:
     def __init__(self, client: ApiClient):
         self.c = client
 
-    def _pages(self, path: str, params: dict, key: str | None = None) -> Iterator[dict]:
+    def _pages(self, path: str, params: dict, key: str | None = None, ttl: int | None = None) -> Iterator[dict]:
         params = dict(params)
         offset = 0
         while True:
-            data = self.c.get_json(path, {**params, "offset": offset})
+            data = self.c.get_json(path, {**params, "offset": offset}, ttl=ttl)
             page = data[key] if key else data
             items = page.get("items", [])
             yield from items
@@ -61,33 +64,35 @@ class SpotifyApi:
     def artists(self, ids: list[str]) -> list[dict]:
         out: list[dict] = []
         for i in range(0, len(ids), 50):
-            out += self.c.get_json("/artists", {"ids": ",".join(ids[i:i + 50])}).get("artists", [])
+            out += self.c.get_json("/artists", {"ids": ",".join(ids[i:i + 50])}, ttl=CATALOG_TTL_S).get("artists", [])
         return [a for a in out if a]
 
     def tracks(self, ids: list[str]) -> list[dict]:
         out: list[dict] = []
         for i in range(0, len(ids), 50):
-            out += self.c.get_json("/tracks", {"ids": ",".join(ids[i:i + 50])}).get("tracks", [])
+            out += self.c.get_json("/tracks", {"ids": ",".join(ids[i:i + 50])}, ttl=CATALOG_TTL_S).get("tracks", [])
         return [t for t in out if t]
 
     def artist_albums(self, artist_id: str, since: date) -> list[dict]:
         since_s = since.isoformat()
         albums = []
-        for a in self._pages(f"/artists/{artist_id}/albums", {"include_groups": "album,single", "limit": 50}):
+        for a in self._pages(f"/artists/{artist_id}/albums", {"include_groups": "album,single", "limit": 50},
+                            ttl=CATALOG_TTL_S):
             if pad_date(a.get("release_date", "")) >= since_s:
                 albums.append(a)
         return albums
 
     def album_tracks(self, album_id: str) -> list[dict]:
-        return list(self._pages(f"/albums/{album_id}/tracks", {"limit": 50}))
+        return list(self._pages(f"/albums/{album_id}/tracks", {"limit": 50}, ttl=CATALOG_TTL_S))
 
     def search_artist(self, name: str) -> dict | None:
         target = fold(name)
-        items = self.c.get_json("/search", {"q": name, "type": "artist", "limit": 10}).get("artists", {}).get("items", [])
+        items = self.c.get_json("/search", {"q": name, "type": "artist", "limit": 10},
+                                 ttl=CATALOG_TTL_S).get("artists", {}).get("items", [])
         return next((a for a in items if fold(a.get("name", "")) == target), None)
 
     def search_tracks(self, q: str) -> list[dict]:
-        return self.c.get_json("/search", {"q": q, "type": "track", "limit": 10}).get("tracks", {}).get("items", [])
+        return self.c.get_json("/search", {"q": q, "type": "track", "limit": 10}, ttl=CATALOG_TTL_S).get("tracks", {}).get("items", [])
 
     # --- zapis i odtwarzanie ---------------------------------------------------
     def create_playlist(self, name: str, description: str) -> str:

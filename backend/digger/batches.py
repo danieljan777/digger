@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+from itertools import islice
 import sqlite3
 import threading
 from datetime import date, datetime, timezone
@@ -23,6 +24,7 @@ log = logging.getLogger(__name__)
 BATCH_SIZE = 20
 PHASE_A_SIZE = 5
 PHASE_A_SEEDS = 5
+PHASE_A_FAV_LIMIT, PHASE_A_SIMILAR_LIMIT, PHASE_B_LIMIT = 10, 30, 60  # kandydatów na źródło
 TEMPO_A, TEMPO_B = 20, 60
 SOURCE_LABELS = {"fav_new": "nowe od ulubionych", "similar": "podobni artyści", "label": "wytwórnie",
                  "remixer": "remixerzy i współpracownicy", "two_hop": "dwa kroki"}
@@ -102,9 +104,11 @@ class _Builder:
         self.excluded = {fold(r[0]) for r in self.conn.execute("select name from artist where stream = 'excluded'")}
 
     # źródła
-    def collect(self, source_type: str, make: Callable[[], Iterable[Candidate]]) -> list[Candidate]:
+    def collect(self, source_type: str, make: Callable[[], Iterable[Candidate]],
+                limit: int | None = None) -> list[Candidate]:
+        """Źródła są generatorami — bierzemy tylko `limit` kandydatów, żeby nie przepalać limitów API."""
         try:
-            return list(make())
+            return list(islice(make(), limit))
         except NotConnected:
             raise
         except Exception as exc:  # źródło padło — porcja powstaje bez niego
@@ -170,19 +174,19 @@ class _Builder:
         stracks = seed_tracks(self.conn, stream)
         first = seeds[:PHASE_A_SEEDS]
         # Faza A — szybko coś do słuchania
-        pool = self.collect("fav_new", lambda: from_favorites_new(ctx, stream, first))
-        pool += self.collect("similar", lambda: from_similar(ctx, stream, first))
+        pool = self.collect("fav_new", lambda: from_favorites_new(ctx, stream, first), PHASE_A_FAV_LIMIT)
+        pool += self.collect("similar", lambda: from_similar(ctx, stream, first), PHASE_A_SIMILAR_LIMIT)
         self.save(self.pick(pool, PHASE_A_SIZE, TEMPO_A))
         # Faza B — reszta źródeł
         rest = seeds[PHASE_A_SEEDS:]
         good = [v for (t, v), w in self.weights.items() if t == "similar" and w > 0.5 and self._tries(t, v) >= 3]
-        pool += self.collect("fav_new", lambda: from_favorites_new(ctx, stream, rest))
-        pool += self.collect("similar", lambda: from_similar(ctx, stream, rest))
+        pool += self.collect("fav_new", lambda: from_favorites_new(ctx, stream, rest), PHASE_B_LIMIT)
+        pool += self.collect("similar", lambda: from_similar(ctx, stream, rest), PHASE_B_LIMIT)
         if stream == "electronic":
-            pool += self.collect("label", lambda: from_labels(ctx, stracks))
-        pool += self.collect("remixer", lambda: from_remixers(ctx, stream, stracks))
+            pool += self.collect("label", lambda: from_labels(ctx, stracks), PHASE_B_LIMIT)
+        pool += self.collect("remixer", lambda: from_remixers(ctx, stream, stracks), PHASE_B_LIMIT)
         if good:
-            pool += self.collect("two_hop", lambda: from_two_hop(ctx, stream, good))
+            pool += self.collect("two_hop", lambda: from_two_hop(ctx, stream, good), PHASE_B_LIMIT)
         if len(self.saved) < BATCH_SIZE:
             self.save(self.pick(pool, BATCH_SIZE - len(self.saved), TEMPO_B))
 
