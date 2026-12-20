@@ -1,0 +1,3 @@
+{"tracks": {"items": [
+  {"id": "t1", "uri": "spotify:track:t1", "name": "Reborn", "duration_ms": 200000, "external_ids": {"isrc": "GBENL2504614"}, "artists": [{"id": "a1", "name": "Tinlicker"}], "album": {"id": "alb_new", "name": "Reborn", "release_date": "2025-12-12", "images": [{"url": "https://i.scdn.co/image/new"}]}}
+], "next": null}}

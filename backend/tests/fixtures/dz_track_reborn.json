@@ -1,0 +1,17 @@
+{
+  "id": 3679559242,
+  "title": "Reborn",
+  "isrc": "GBENL2504614",
+  "duration": 200,
+  "preview": "https://cdnt-preview.dzcdn.net/api/1/1/e/9/0/0/e9028a2dfdaca3c99e8c9b6613ac10b8.mp3?hdnea=exp=1797787105~acl=/api/1/1/e/9/0/0/e9028a2dfdaca3c99e8c9b6613ac10b8.mp3*~data=user_id=0,application_id=42~hmac=47ac3ca3bacda844abaed21cd56251887e78b023f1ce7345435fd9ce3e4d3b19",
+  "bpm": 0,
+  "release_date": "2025-12-12",
+  "artist": {
+    "id": 4105090,
+    "name": "Tinlicker"
+  },
+  "album": {
+    "id": 864556402,
+    "title": "Reborn"
+  }
+}
