@@ -4,10 +4,11 @@ from __future__ import annotations
 import secrets
 import sqlite3
 import threading
+from pathlib import Path
 from typing import Callable
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field, model_validator
 
 from digger.batches import get_batch, start_batch
@@ -245,7 +246,25 @@ def create_app(settings: Settings, conn_factory: Callable[[], sqlite3.Connection
         return [{"id": d["id"], "name": d["name"], "is_active": d.get("is_active", False)}
                 for d in state.clients[0].devices() if d.get("id")]
 
+    mount_frontend(app, settings.frontend_dist)
     return app
+
+
+def mount_frontend(app: FastAPI, dist: Path) -> None:
+    """Zbudowany frontend pod / z fallbackiem SPA. Rejestrowane na końcu, więc /api/* i /callback mają pierwszeństwo."""
+    root = dist.resolve()
+    index = root / "index.html"
+    if not index.is_file():
+        return
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Nie ma takiego adresu API")
+        candidate = (root / path).resolve()
+        if path and candidate.is_file() and candidate.is_relative_to(root):
+            return FileResponse(candidate)
+        return FileResponse(index)
 
 
 def main() -> FastAPI:

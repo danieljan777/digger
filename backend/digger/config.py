@@ -20,6 +20,7 @@ class Settings:
     redirect_uri: str = "http://127.0.0.1:8787/callback"
     frontend_url: str = "/"
     album_tracks_via_deezer: bool = False
+    frontend_dist: Path = Path("frontend/dist")
 
 
 def _truthy(value: str | None) -> bool:
@@ -39,4 +40,5 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         db_path=Path(env.get("DIGGER_DB") or "data/digger.db"),
         frontend_url=(env.get("FRONTEND_URL") or "/").strip(),
         album_tracks_via_deezer=_truthy(env.get("ALBUM_TRACKS_VIA_DEEZER")),
+        frontend_dist=Path(env.get("DIGGER_FRONTEND_DIST") or "frontend/dist"),
     )
