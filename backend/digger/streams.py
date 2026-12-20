@@ -28,7 +28,7 @@ def classify_artist(spotify_genres: list[str], deezer_genres: list[str], name: s
     return None, is_rap
 
 
-def _deezer_genres(dz, deezer_id: int) -> list[str]:
+def deezer_genres(dz, deezer_id: int) -> list[str]:
     genres: list[str] = []
     for alb in dz.artist_albums(deezer_id)[:2]:
         data = dz.album(alb["id"]) or {}
@@ -46,7 +46,7 @@ def classify_profile(conn: sqlite3.Connection, dz) -> None:
                 hit = dz.search_artist(a["name"])
                 deezer_id = hit["id"] if hit else None
             if deezer_id is not None:
-                dz_genres = _deezer_genres(dz, deezer_id)
+                dz_genres = deezer_genres(dz, deezer_id)
         except ApiError:
             pass
         titles = [r["title"] for r in conn.execute(

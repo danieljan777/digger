@@ -116,3 +116,12 @@ def test_spotify_create_and_add(sp, respx_mock):
     assert sp.create_playlist("Digger · Polskie", "Wykopaliska z Diggera") == "pl1"
     sp.add_to_playlist("pl1", ["spotify:track:t1"])
     assert json.loads(add.calls.last.request.content) == {"uris": ["spotify:track:t1"]}
+
+
+def test_spotify_search_artist_exact_fold(db, respx_mock):
+    respx_mock.get("https://api.spotify.com/v1/search").mock(return_value=httpx.Response(200, json={"artists": {"items": [
+        {"id": "x", "name": "Kolsch Tribute", "genres": []}, {"id": "k", "name": "Kölsch", "genres": ["minimal techno"]}]}}))
+    sp = SpotifyApi(ApiClient(db, base_url="https://api.spotify.com/v1", auth=lambda: "T", sleep=lambda s: None))
+    assert sp.search_artist("Kolsch")["id"] == "k" and sp.search_artist("Nobody") is None
+    assert respx_mock.calls.last.request.url.params["type"] == "artist"
+    assert respx_mock.calls.last.request.url.params["limit"] == "10"

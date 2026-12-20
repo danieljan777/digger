@@ -5,6 +5,7 @@ from datetime import date
 from typing import Iterator
 
 from digger.http import ApiClient
+from digger.normalize import fold
 
 
 def pad_date(d: str) -> str:
@@ -79,6 +80,11 @@ class SpotifyApi:
 
     def album_tracks(self, album_id: str) -> list[dict]:
         return list(self._pages(f"/albums/{album_id}/tracks", {"limit": 50}))
+
+    def search_artist(self, name: str) -> dict | None:
+        target = fold(name)
+        items = self.c.get_json("/search", {"q": name, "type": "artist", "limit": 10}).get("artists", {}).get("items", [])
+        return next((a for a in items if fold(a.get("name", "")) == target), None)
 
     def search_tracks(self, q: str) -> list[dict]:
         return self.c.get_json("/search", {"q": q, "type": "track", "limit": 10}).get("tracks", {}).get("items", [])

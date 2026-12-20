@@ -109,3 +109,59 @@ class FakeDeezer:
 
     def search_track(self, artist, title):
         return self.search_results.get(f"{artist}|{title}", [])
+
+    def album_tracks(self, album_id):
+        return self.albums.get(album_id, {}).get("tracks", [])
+
+
+class FakeMb:
+    def __init__(self, labels: dict[str, str] | None = None, releases: dict[str, list[dict]] | None = None,
+                 fail: Exception | None = None):
+        self.labels = labels or {}
+        self.releases = releases or {}
+        self.fail = fail
+
+    def find_label(self, name):
+        if self.fail:
+            raise self.fail
+        return self.labels.get(name)
+
+    def label_releases(self, mbid, since):
+        return [r for r in self.releases.get(mbid, []) if r["date"] >= since.isoformat()]
+
+
+class CatalogSpotify:
+    """Atrapa katalogu Spotify: artyści -> albumy -> utwory."""
+
+    def __init__(self, artists: dict[str, dict]):
+        # artists: nazwa -> {"genres": [...], "albums": [(album_id, name, release_date, [tytuły])]}
+        self.artists_by_name = artists
+        self.since_seen: set = set()
+        self.search_results: dict[str, list[dict]] = {}
+        self.albums: dict[str, dict] = {}
+        self.tracks: dict[str, list[dict]] = {}
+        for name, a in artists.items():
+            for alb_id, alb_name, rdate, titles in a.get("albums", []):
+                self.albums[alb_id] = {"id": alb_id, "name": alb_name, "release_date": rdate,
+                                       "images": [{"url": f"https://img/{alb_id}"}],
+                                       "artists": [{"id": f"sp_{name}", "name": name}]}
+                self.tracks[alb_id] = [{"id": f"{alb_id}_{i}", "uri": f"spotify:track:{alb_id}_{i}", "name": t,
+                                        "duration_ms": 300_000, "artists": [{"id": f"sp_{name}", "name": name}]}
+                                       for i, t in enumerate(titles)]
+
+    def search_artist(self, name):
+        a = self.artists_by_name.get(name)
+        return {"id": f"sp_{name}", "name": name, "genres": a.get("genres", [])} if a else None
+
+    def artist_albums(self, artist_id, since):
+        from digger.spotify.api import pad_date
+        self.since_seen.add(since)
+        name = artist_id.removeprefix("sp_")
+        return [self.albums[a[0]] for a in self.artists_by_name.get(name, {}).get("albums", [])
+                if pad_date(a[2]) >= since.isoformat()]
+
+    def album_tracks(self, album_id):
+        return [dict(t) for t in self.tracks.get(album_id, [])]
+
+    def search_tracks(self, q):
+        return self.search_results.get(q, [])
