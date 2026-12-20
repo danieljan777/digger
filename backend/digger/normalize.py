@@ -11,7 +11,11 @@ _VERSION_WORDS = (
 )
 _DASH_VERSION = re.compile(rf"\s+-\s+(?:{_VERSION_WORDS})\s*$", re.IGNORECASE)
 _PAREN_VERSION = re.compile(rf"\s*[\(\[](?:{_VERSION_WORDS})[\)\]]\s*", re.IGNORECASE)
-_FEAT = re.compile(r"\s*[\(\[]?\s*(?:feat\.?|ft\.?|featuring)\s+[^\)\]\-]+[\)\]]?", re.IGNORECASE)
+# „feat.” tylko jako osobne słowo: w nawiasie albo po spacji, do „ - ”, nawiasu lub końca tytułu
+_FEAT = re.compile(
+    r"\s*[\(\[]\s*(?:feat\.?|ft\.?|featuring)\s+[^\)\]]*[\)\]]"
+    r"|\s+(?:feat\.?|ft\.?|featuring)\s+.*?(?=\s+-\s+|\s*[\(\[]|$)",
+    re.IGNORECASE)
 _REMIX = re.compile(r"(?:\s-\s|[\(\[])\s*(?P<name>[^\(\)\[\]]+?)\s+(?:remix|rework|remake)\s*[\)\]]?\s*$",
                     re.IGNORECASE)
 

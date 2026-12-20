@@ -31,7 +31,8 @@ class AppState:
         self.settings = settings
         self.conn_factory = conn_factory
         self.conn = conn_factory()
-        self.store = TokenStore(self.conn, settings)
+        # własne połączenie: zapis tokenu nie może zatwierdzić ani wycofać cudzej transakcji na self.conn
+        self.store = TokenStore(conn_factory(), settings)
         self.pending_states: dict[str, str] = {}
         self.lock = threading.RLock()
         self._clients = clients

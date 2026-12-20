@@ -1,8 +1,11 @@
 """Decyzje „bierz / dalej”: zapis, uczenie wag źródeł, dodawanie do playlist nurtów."""
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import datetime, timezone
+
+from digger.normalize import norm_key
 
 PLAYLIST_NAMES = {"electronic": "Digger · Elektronika", "polish": "Digger · Polskie"}
 PLAYLIST_DESCRIPTION = "Wykopaliska z Diggera"
@@ -27,13 +30,18 @@ def record_decision(conn: sqlite3.Connection, sp, batch_id: int, position: int, 
     if action not in ACTIONS:
         raise ValueError(f"Nieznana decyzja: {action}")
     item = conn.execute(
-        "select bi.track_id, bi.source_id, b.stream, t.uri from batch_item bi join batch b on b.id = bi.batch_id "
+        "select bi.track_id, bi.source_id, b.stream, t.uri, t.spotify_id, t.title, t.artists_json "
+        "from batch_item bi join batch b on b.id = bi.batch_id "
         "join track t on t.id = bi.track_id where bi.batch_id = ? and bi.position = ?", (batch_id, position)).fetchone()
     if item is None:
         raise LookupError("Nie ma takiej pozycji w porcji")
     if conn.execute("select 1 from decision where batch_id = ? and position = ?", (batch_id, position)).fetchone():
         raise AlreadyDecided()
-    playlist_id = ensure_stream_playlist(conn, sp, item["stream"]) if action == "take" else None
+    if action == "take":
+        # Najpierw Spotify, dopiero potem zapis: przy błędzie w bazie nic nie zostaje, a w trakcie wywołania
+        # (np. przy odświeżaniu tokenu) nie wisi żadna otwarta transakcja.
+        sp.add_to_playlist(ensure_stream_playlist(conn, sp, item["stream"]), [item["uri"]])
+    names = [a["name"] for a in json.loads(item["artists_json"] or "[]")]
     try:
         try:
             conn.execute("insert into decision(batch_id, position, track_id, action, created_at) values (?,?,?,?,?)",
@@ -43,8 +51,9 @@ def record_decision(conn: sqlite3.Connection, sp, batch_id: int, position: int, 
             raise AlreadyDecided() from exc
         conn.execute("update source set tries = tries + 1, hits = hits + ? where id = ?",
                      (1 if action == "take" else 0, item["source_id"]))
-        if action == "take":
-            sp.add_to_playlist(playlist_id, [item["uri"]])
+        # oceniony utwór staje się „znany” — nie wróci w innej wersji ani z innego wydania
+        conn.execute("insert or ignore into known_track(norm_key, spotify_id) values (?, ?)",
+                     (norm_key(names, item["title"] or ""), item["spotify_id"]))
         conn.commit()
     except BaseException:
         conn.rollback()
