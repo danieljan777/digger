@@ -27,3 +27,4 @@ digger = ["schema.sql"]
 
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
