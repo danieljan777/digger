@@ -64,7 +64,8 @@ export default function App() {
           Importuj gust ponownie
         </button>
       </header>
-      {view === 'listen' ? <Batch /> : <Streams />}
+      <div hidden={view !== 'listen'}><Batch active={view === 'listen'} /></div>
+      {view === 'streams' && <Streams />}
     </main>
   )
 }

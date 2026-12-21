@@ -10,7 +10,8 @@ import { usePlayer } from '../player'
 const STREAM_NAMES: Record<Stream, string> = { electronic: 'Elektronika', polish: 'Polskie' }
 const POLL_MS = 1500
 
-export default function Batch() {
+// `active` = widoczna zakładka. Ekran zostaje zamontowany w tle, żeby przełączenie na Nurty nie gubiło porcji.
+export default function Batch({ active = true }: { active?: boolean }) {
   const [settings, setSettings] = useState<Settings | null>(null)
   const [stream, setStream] = useState<Stream>('electronic')
   const [batch, setBatch] = useState<BatchT | null>(null)
@@ -82,7 +83,7 @@ export default function Batch() {
       const el = e.target as HTMLElement
       if (['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName) || e.metaKey || e.ctrlKey || e.altKey) return
       const a = keyToAction(e.key)
-      if (!a || !current) return
+      if (!active || !a || !current) return
       e.preventDefault()
       if (a === 'take' || a === 'skip') act(a)
       else if (a === 'toggle') player.toggle()
@@ -90,7 +91,7 @@ export default function Batch() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [act, current, player])
+  }, [act, active, current, player])
 
   const taken = batch?.items.filter((i) => i.decision === 'take').length ?? 0
   const decided = batch?.items.filter((i) => i.decision !== null).length ?? 0
