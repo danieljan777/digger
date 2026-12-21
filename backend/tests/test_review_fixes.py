@@ -121,7 +121,9 @@ def test_excluded_artist_never_offered(db, ctx, monkeypatch):
 # --- 7. błędy Deezera w treści 200 nie trafiają do cache; jeden limiter na host; jedna porcja naraz
 
 import httpx  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
+from fastapi.testclient import TestClient
+
+LOCAL = "http://127.0.0.1:8787"  # TrustedHostMiddleware wpuszcza tylko lokalne nazwy hosta  # noqa: E402
 
 from digger.app import create_app  # noqa: E402
 from digger.deezer import deezer_body_error  # noqa: E402
@@ -180,7 +182,7 @@ def _app(tmp_path):
 
 def test_only_one_batch_builds_at_a_time(tmp_path):
     st, make = _app(tmp_path)
-    client = TestClient(make())
+    client = TestClient(make(), base_url=LOCAL)
     conn = connect(st.db_path)
     conn.execute("insert into batch(stream, status, bpm_min, bpm_max, notes, created_at) "
                  "values ('electronic', 'building', 122, 135, '', '2026-12-20')")
@@ -303,3 +305,13 @@ def test_unverified_deezer_hit_gives_no_label(db):
     dz = SearchOnlyDz([{"id": 1, "artist": {"name": "Cover Band"}, "duration": 300, "album": {"id": 9}}])
     ensure_label(db, dz, tid)
     assert db.execute("select label from track where id=?", (tid,)).fetchone()[0] is None and dz.albums_asked == []
+
+
+# --- 9. DNS rebinding: obca nazwa hosta nie dostaje się do API --------------------------
+
+def test_foreign_host_header_is_rejected(tmp_path):
+    _, make = _app(tmp_path)
+    client = TestClient(make(), base_url="http://127.0.0.1:8787")
+    assert client.get("/api/auth/status").status_code == 200
+    assert client.get("/api/auth/status", headers={"host": "localhost:5173"}).status_code == 200
+    assert client.get("/api/auth/status", headers={"host": "evil.example:8787"}).status_code == 400

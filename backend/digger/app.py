@@ -9,6 +9,7 @@ from typing import Callable
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field, model_validator
 
 from digger.batches import get_batch, start_batch
@@ -107,6 +108,8 @@ _ARTIST_FIELDS = "id, name, stream, is_rap, rap_unlocked, profile_weight"
 
 def create_app(settings: Settings, conn_factory: Callable[[], sqlite3.Connection], clients=None) -> FastAPI:
     app = FastAPI(title="Digger")
+    # tylko lokalne nazwy hosta — strona z obcej domeny przepięta DNS-em na 127.0.0.1 (DNS rebinding) dostaje 400
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     state = AppState(settings, conn_factory, clients)
     # porcje „w budowie” po restarcie serwera nie mają już wątku — zamykamy je, żeby nie blokowały nowych
     state.conn.execute("update batch set status = 'failed', notes = trim(coalesce(notes, '') || "

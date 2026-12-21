@@ -1,6 +1,8 @@
 import pytest
 from fastapi.testclient import TestClient
 
+LOCAL = "http://127.0.0.1:8787"  # TrustedHostMiddleware wpuszcza tylko lokalne nazwy hosta
+
 from digger.app import create_app
 from digger.config import load_settings
 from digger.db import connect
@@ -9,7 +11,7 @@ from digger.db import connect
 def _client(tmp_path, dist):
     settings = load_settings({"SPOTIFY_CLIENT_ID": "x", "MB_CONTACT": "https://x", "DIGGER_DB": str(tmp_path / "d.db"),
                               "DIGGER_FRONTEND_DIST": str(dist)})
-    return TestClient(create_app(settings, lambda: connect(settings.db_path), clients=(None, None, None)))
+    return TestClient(create_app(settings, lambda: connect(settings.db_path), clients=(None, None, None)), base_url=LOCAL)
 
 
 @pytest.fixture

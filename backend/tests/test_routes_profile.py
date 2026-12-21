@@ -1,6 +1,8 @@
 import pytest
 from fastapi.testclient import TestClient
 
+LOCAL = "http://127.0.0.1:8787"  # TrustedHostMiddleware wpuszcza tylko lokalne nazwy hosta
+
 from digger.app import create_app
 from digger.config import load_settings
 from digger.db import connect
@@ -13,7 +15,7 @@ def client(tmp_path):
                               "DIGGER_DB": str(tmp_path / "r.db")})
     dz = FakeDeezer(artists={"Tinlicker": {"id": 2, "albums": []}})
     app = create_app(settings, lambda: connect(settings.db_path), clients=(FakeSpotify(), dz, None))
-    return TestClient(app)
+    return TestClient(app, base_url=LOCAL)
 
 
 def test_playlists_listed(client):

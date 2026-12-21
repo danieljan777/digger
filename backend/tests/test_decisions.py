@@ -1,6 +1,8 @@
 import pytest
 from fastapi.testclient import TestClient
 
+LOCAL = "http://127.0.0.1:8787"  # TrustedHostMiddleware wpuszcza tylko lokalne nazwy hosta
+
 from digger.app import create_app
 from digger.batches import new_batch, upsert_source, upsert_track
 from digger.config import load_settings
@@ -92,7 +94,7 @@ def app_and_conn(tmp_path):
     settings = load_settings({"SPOTIFY_CLIENT_ID": "x", "MB_CONTACT": "https://x", "DIGGER_DB": str(tmp_path / "d.db")})
     sp = DevicesSpotify()
     app = create_app(settings, lambda: connect(settings.db_path), clients=(sp, None, None))
-    return TestClient(app), connect(settings.db_path), sp
+    return TestClient(app, base_url=LOCAL), connect(settings.db_path), sp
 
 
 def test_decision_endpoint_409(app_and_conn):

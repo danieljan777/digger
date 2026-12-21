@@ -5,6 +5,8 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+LOCAL = "http://127.0.0.1:8787"  # TrustedHostMiddleware wpuszcza tylko lokalne nazwy hosta
+
 from digger.app import create_app
 from digger.config import load_settings
 from digger.db import connect
@@ -30,7 +32,7 @@ def store_factory(db, settings):
 @pytest.fixture
 def app_client(settings):
     app = create_app(settings, lambda: connect(settings.db_path))
-    return TestClient(app)
+    return TestClient(app, base_url=LOCAL)
 
 
 def test_pkce_pair_shape():

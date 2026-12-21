@@ -5,6 +5,8 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
+LOCAL = "http://127.0.0.1:8787"  # TrustedHostMiddleware wpuszcza tylko lokalne nazwy hosta
+
 import digger.batches as batches
 from digger.app import create_app
 from digger.batches import build_batch, get_batch, new_batch
@@ -155,7 +157,7 @@ def app_client(settings, fake_sources):
     conn = connect(settings.db_path)
     conn.execute("insert into artist(name, spotify_id, stream, profile_weight) values ('T', 'sp_T', 'electronic', 5)")
     conn.commit()
-    return TestClient(app)
+    return TestClient(app, base_url=LOCAL)
 
 
 def test_settings_defaults_and_validation(app_client):
