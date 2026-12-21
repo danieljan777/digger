@@ -315,3 +315,35 @@ def test_foreign_host_header_is_rejected(tmp_path):
     assert client.get("/api/auth/status").status_code == 200
     assert client.get("/api/auth/status", headers={"host": "localhost:5173"}).status_code == 200
     assert client.get("/api/auth/status", headers={"host": "evil.example:8787"}).status_code == 400
+
+
+# --- praca w tle nie może zagłodzić odtwarzania: niski priorytet wątku porcji, mało wątków obliczeń ---
+
+import os  # noqa: E402
+import threading  # noqa: E402
+
+
+def test_batch_thread_runs_at_low_priority(db, ctx, monkeypatch):
+    calls = []
+    monkeypatch.setattr(os, "setpriority", lambda which, who, prio: calls.append((which, who, prio)), raising=False)
+    done = threading.Event()
+    monkeypatch.setattr(batches, "build_batch", lambda c, bid: done.set())
+
+    class State:
+        conn = db
+        settings = ctx.settings
+
+        def conn_factory(self):
+            return connect(ctx.settings.db_path)
+
+        def clients_for(self, conn):
+            return None, None, None, None
+    batches.start_batch(State(), "electronic", 122, 135)
+    assert done.wait(5)
+    assert calls and calls[0][0] == os.PRIO_PROCESS and calls[0][2] >= 10
+
+
+def test_numeric_libs_limited_to_few_threads():
+    import digger  # noqa: F401
+    for var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMBA_NUM_THREADS"):
+        assert int(os.environ[var]) <= 2

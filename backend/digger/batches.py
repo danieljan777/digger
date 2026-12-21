@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from itertools import islice
 import sqlite3
 import threading
@@ -214,10 +215,19 @@ def build_batch(ctx: SourceContext, batch_id: int) -> None:
     ctx.conn.commit()
 
 
+def _lower_priority() -> None:
+    """Wątek budujący porcję (pobieranie próbek, librosa) ustępuje innym procesom, np. przeglądarce z dźwiękiem."""
+    try:
+        os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 10)
+    except (AttributeError, OSError):  # Windows albo brak uprawnień — trudno, działamy z normalnym priorytetem
+        pass
+
+
 def start_batch(app_state, stream: str, bpm_min: float, bpm_max: float) -> int:
     batch_id = new_batch(app_state.conn, stream, bpm_min, bpm_max)
 
     def work() -> None:
+        _lower_priority()
         conn = app_state.conn_factory()  # własne połączenie SQLite dla wątku
         try:
             sp, dz, mb, raw = app_state.clients_for(conn)
