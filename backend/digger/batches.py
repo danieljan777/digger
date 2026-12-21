@@ -11,6 +11,7 @@ from typing import Callable, Iterable
 from urllib.parse import urlparse
 
 from digger.http import ApiError
+from digger.deezer import pick_search_hit
 from digger.normalize import fold, norm_key
 from digger.profile import track_row
 from digger.ranking import compose_batch, filter_candidates, source_weight
@@ -67,8 +68,8 @@ def ensure_label(conn: sqlite3.Connection, dz, track_id: int) -> None:
         hit = dz.track_by_isrc(row["isrc"]) if row["isrc"] else None
         if not hit:
             artists = json.loads(row["artists_json"] or "[]")
-            found = dz.search_track(artists[0]["name"] if artists else "", row["title"] or "")
-            hit = found[0] if found else None
+            artist = artists[0]["name"] if artists else ""
+            hit = pick_search_hit(dz.search_track(artist, row["title"] or ""), artist, row["duration_ms"])
         album = dz.album(hit["album"]["id"]) if hit else None
     except ApiError:
         return

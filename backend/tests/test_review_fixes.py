@@ -233,3 +233,73 @@ def test_collect_stops_pulling_after_limit(db, ctx):
     b = batches._Builder(ctx, new_batch(db, "electronic", 122, 135))
     got = b.collect("similar", endless, limit=7)
     assert len(got) == 7 and len(pulled) == 7
+
+
+# --- 8. trafienie z wyszukiwarki Deezera musi pasować artystą i długością ----------------
+
+import json as _json  # noqa: E402
+
+from digger.batches import ensure_label  # noqa: E402
+from digger.tempo import ensure_tempo  # noqa: E402
+
+
+class SearchOnlyDz:
+    def __init__(self, hits):
+        self.hits = hits
+        self.albums_asked = []
+
+    def track_by_isrc(self, isrc):
+        return None
+
+    def search_track(self, artist, title):
+        return self.hits
+
+    def album(self, album_id):
+        self.albums_asked.append(album_id)
+        return {"id": album_id, "label": "Zła Wytwórnia"}
+
+
+class RecordingRaw:
+    def __init__(self):
+        self.urls = []
+
+    def get_bytes(self, url):
+        self.urls.append(url)
+        return b"mp3"
+
+
+def _track(db, duration_ms=300_000):
+    cur = db.execute("insert into track(spotify_id, title, artists_json, duration_ms) values ('s1', 'Reborn', ?, ?)",
+                     (_json.dumps([{"id": "a", "name": "Tinlicker"}]), duration_ms))
+    db.commit()
+    return cur.lastrowid
+
+
+@pytest.mark.parametrize("hit", [
+    {"id": 1, "preview": "https://cdn/x.mp3", "artist": {"name": "Cover Band"}, "duration": 300, "album": {"id": 9}},
+    {"id": 1, "preview": "https://cdn/x.mp3", "artist": {"name": "Tinlicker"}, "duration": 200, "album": {"id": 9}},
+])
+def test_unverified_deezer_hit_gives_missing_tempo(db, hit):
+    tid = _track(db)
+    raw = RecordingRaw()
+    ensure_tempo(db, SearchOnlyDz([hit]), raw, tid)
+    assert db.execute("select bpm_status from track where id=?", (tid,)).fetchone()[0] == "missing"
+    assert raw.urls == []
+
+
+def test_verified_deezer_hit_is_used(db, monkeypatch):
+    import digger.tempo as tempo
+    monkeypatch.setattr(tempo, "analyze_audio", lambda data, suffix=".mp3": (126.0, 0.2))
+    tid = _track(db)
+    hits = [{"id": 1, "preview": "https://cdn/wrong.mp3", "artist": {"name": "Cover Band"}, "duration": 300},
+            {"id": 2, "preview": "https://cdn/x.mp3", "artist": {"name": "TINLICKER"}, "duration": 301}]
+    raw = RecordingRaw()
+    ensure_tempo(db, SearchOnlyDz(hits), raw, tid)
+    assert raw.urls == ["https://cdn/x.mp3"]
+
+
+def test_unverified_deezer_hit_gives_no_label(db):
+    tid = _track(db)
+    dz = SearchOnlyDz([{"id": 1, "artist": {"name": "Cover Band"}, "duration": 300, "album": {"id": 9}}])
+    ensure_label(db, dz, tid)
+    assert db.execute("select label from track where id=?", (tid,)).fetchone()[0] is None and dz.albums_asked == []

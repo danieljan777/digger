@@ -14,6 +14,8 @@ import warnings
 
 import numpy as np
 
+from digger.deezer import pick_search_hit
+
 log = logging.getLogger(__name__)
 SR = 22050
 HOP = 128
@@ -74,8 +76,7 @@ def _find_preview(dz, row: sqlite3.Row) -> str | None:
     if not hit:
         artists = json.loads(row["artists_json"] or "[]")
         artist = artists[0]["name"] if artists else ""
-        results = dz.search_track(artist, row["title"] or "")
-        hit = results[0] if results else None
+        hit = pick_search_hit(dz.search_track(artist, row["title"] or ""), artist, row["duration_ms"])
     return (hit or {}).get("preview") or None
 
 

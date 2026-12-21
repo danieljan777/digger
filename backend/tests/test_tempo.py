@@ -28,7 +28,7 @@ class Dz:
         return {"id": 1, "preview": self.preview} if isrc == "X" else None
 
     def search_track(self, artist, title):
-        return [{"id": 2, "preview": self.preview}] if artist == "Tinlicker" else []
+        return [{"id": 2, "preview": self.preview, "artist": {"name": artist}}] if artist == "Tinlicker" else []
 
 
 class Raw:

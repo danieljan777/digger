@@ -5,6 +5,21 @@ from digger.http import ApiClient
 from digger.normalize import fold
 
 
+DURATION_TOLERANCE_MS = 3000
+
+
+def pick_search_hit(hits: list[dict], artist: str, duration_ms: int | None) -> dict | None:
+    """Wyszukiwarka Deezera bywa luźna: bierzemy trafienie z tym samym artystą i zbliżoną długością."""
+    from digger.normalize import fold
+    for h in hits:
+        if fold((h.get("artist") or {}).get("name", "")) != fold(artist):
+            continue
+        if duration_ms and h.get("duration") and abs(h["duration"] * 1000 - duration_ms) > DURATION_TOLERANCE_MS:
+            continue
+        return h
+    return None
+
+
 def deezer_body_error(data: dict) -> str | None:
     """Deezer zgłasza błędy w odpowiedzi 200: 4 = limit zapytań, 700 = serwis zajęty, 800 = brak danych."""
     err = data.get("error")
