@@ -1,1 +1,9 @@
 .superpowers/
+.venv/
+.env
+data/
+node_modules/
+frontend/dist/
+__pycache__/
+*.pyc
+*.egg-info/

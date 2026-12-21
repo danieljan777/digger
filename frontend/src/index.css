@@ -1,0 +1,151 @@
+/* Digger — nocna skrzynka z płytami. Indygo jak klub po północy, kolory nurtów:
+   mięta = Elektronika / „bierz”, koral = Polskie, bursztyn = tempo. */
+:root {
+  --night: #1b1f4b;
+  --surface: #262b5e;
+  --surface-2: #31377a;
+  --ink: #ece8f5;
+  --dim: #a4a8cf;
+  --mint: #6fe3c1;
+  --coral: #f2907f;
+  --amber: #f4c062;
+  --accent: var(--mint);
+
+  --display: 'Syne', 'Avenir Next', system-ui, sans-serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --step--1: 0.833rem;
+  --step-0: 1rem;
+  --step-1: 1.2rem;
+  --step-2: 1.728rem;
+  --step-3: 2.488rem;
+  --step-4: 3.583rem;
+
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--night);
+  -webkit-font-smoothing: antialiased;
+}
+
+.stream-polish { --accent: var(--coral); }
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+button, select, input { font: inherit; color: inherit; }
+
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* --- rama ------------------------------------------------------------------ */
+.shell { max-width: 1180px; margin: 0 auto; padding: 1.5rem clamp(1rem, 4vw, 2.5rem) 4rem; }
+
+.topbar { display: flex; align-items: baseline; gap: 2rem; margin-bottom: 2.5rem; flex-wrap: wrap; }
+.wordmark { font-family: var(--display); font-weight: 800; font-size: var(--step-2); letter-spacing: -0.02em; margin: 0; }
+.tabs { display: flex; gap: 0.25rem; }
+.tab {
+  background: none; border: 0; padding: 0.35rem 0.8rem; border-radius: 999px; color: var(--dim);
+  cursor: pointer; font-weight: 500;
+}
+.tab[aria-current='page'] { background: var(--surface); color: var(--ink); }
+
+h1, h2, h3 { font-family: var(--display); font-weight: 800; letter-spacing: -0.015em; line-height: 1.1; margin: 0 0 0.75rem; }
+h1 { font-size: var(--step-3); }
+h2 { font-size: var(--step-2); }
+h3 { font-size: var(--step-1); font-weight: 600; }
+p { max-width: 62ch; margin: 0 0 1rem; }
+.dim { color: var(--dim); }
+.small { font-size: var(--step--1); }
+
+/* --- przyciski ------------------------------------------------------------- */
+.btn {
+  display: inline-flex; align-items: center; gap: 0.5rem; border: 0; border-radius: 999px;
+  padding: 0.7rem 1.4rem; font-weight: 700; cursor: pointer; text-decoration: none;
+  background: var(--accent); color: var(--night);
+}
+.btn:disabled { opacity: 0.5; cursor: progress; }
+.btn-quiet { background: var(--surface); color: var(--ink); }
+.btn-small { padding: 0.3rem 0.8rem; font-size: var(--step--1); font-weight: 500; }
+.linkish { background: none; border: 0; padding: 0; color: var(--dim); text-decoration: underline; cursor: pointer; }
+
+.notice { border-left: 3px solid var(--amber); padding: 0.6rem 1rem; background: var(--surface); border-radius: 0 8px 8px 0; margin: 1rem 0; max-width: 62ch; }
+.notice-error { border-color: var(--coral); }
+
+/* --- ekran połączenia -------------------------------------------------------- */
+.connect { min-height: 70vh; display: grid; place-content: center; text-align: left; gap: 1rem; max-width: 34rem; }
+.connect h1 { font-size: var(--step-4); }
+
+/* --- onboarding --------------------------------------------------------------- */
+.onboarding { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 22rem); gap: 3rem; align-items: start; }
+.playlist-list { list-style: none; padding: 0; margin: 0 0 1.5rem; max-height: 50vh; overflow: auto; border-radius: 12px; background: var(--surface); }
+.playlist-list label { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 1rem; cursor: pointer; }
+.playlist-list li + li label { border-top: 1px solid var(--surface-2); }
+.playlist-list input { accent-color: var(--mint); }
+.playlist-list .count { margin-left: auto; color: var(--dim); font-size: var(--step--1); }
+.aside { background: var(--surface); border-radius: 12px; padding: 1.25rem; }
+@media (max-width: 760px) { .onboarding { grid-template-columns: 1fr; } }
+
+/* --- nurty -------------------------------------------------------------------- */
+.columns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+@media (max-width: 960px) { .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .columns { grid-template-columns: 1fr; } }
+.column { background: var(--surface); border-radius: 12px; padding: 1rem 0 0.5rem; border-top: 4px solid var(--col, var(--dim)); }
+.column h3 { padding: 0 1rem; display: flex; justify-content: space-between; align-items: baseline; }
+.column h3 span { font-family: var(--body); font-weight: 500; color: var(--dim); font-size: var(--step--1); }
+.col-electronic { --col: var(--mint); }
+.col-polish { --col: var(--coral); }
+.col-unassigned { --col: var(--amber); }
+.artist-list { list-style: none; margin: 0; padding: 0; max-height: 65vh; overflow: auto; }
+.artist { padding: 0.5rem 1rem; display: grid; gap: 0.25rem; }
+.artist + .artist { border-top: 1px solid var(--surface-2); }
+.artist-name { display: flex; align-items: center; gap: 0.5rem; justify-content: space-between; }
+.weight { height: 3px; border-radius: 2px; background: var(--col, var(--dim)); opacity: 0.7; }
+.artist select { background: var(--surface-2); border: 0; border-radius: 6px; padding: 0.15rem 0.4rem; font-size: var(--step--1); }
+.tag { font-size: var(--step--1); color: var(--coral); }
+.empty { padding: 0 1rem 0.75rem; color: var(--dim); font-size: var(--step--1); }
+
+/* --- odsłuch ------------------------------------------------------------------ */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+kbd {
+  font-family: var(--body); font-size: 0.8em; font-weight: 700; padding: 0.05em 0.45em; border-radius: 5px;
+  background: rgb(0 0 0 / 0.18); border: 1px solid rgb(255 255 255 / 0.15);
+}
+.controls { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem 1.75rem; margin-bottom: 1.5rem; }
+.segmented { display: inline-flex; background: var(--surface); border-radius: 999px; padding: 0.25rem; }
+.seg { background: none; border: 0; border-radius: 999px; padding: 0.45rem 1rem; color: var(--dim); cursor: pointer; font-weight: 500; }
+.seg[aria-checked='true'] { background: var(--accent); color: var(--night); font-weight: 700; }
+.range { border: 0; margin: 0; padding: 0; display: grid; gap: 0.2rem; min-width: 12rem; }
+.range legend { font-size: var(--step--1); color: var(--dim); padding: 0; margin-bottom: 0.2rem; }
+.range input { accent-color: var(--amber); width: 100%; }
+.intro { padding: 3rem 0 1rem; }
+.intro h1 { font-size: var(--step-4); }
+.statusbar { color: var(--dim); margin: 0 0 1rem; }
+.waiting { padding: 3rem 0; }
+
+/* karta: okładka jak płyta wyjęta z pudła, reszta spokojna */
+.card { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: start; }
+.cover img, .cover-empty { width: 100%; aspect-ratio: 1; border-radius: 10px; display: block; object-fit: cover; }
+.cover img { box-shadow: 0 30px 60px -25px rgb(0 0 0 / 0.65); }
+.cover-empty { background: repeating-radial-gradient(circle at 50% 50%, var(--surface) 0 3px, var(--surface-2) 3px 5px); }
+.card-body { display: grid; gap: 0.35rem; align-content: start; }
+.artists { margin: 0; color: var(--dim); font-weight: 500; font-size: var(--step-1); }
+.title { font-size: var(--step-3); margin: 0; overflow-wrap: anywhere; }
+.meta { margin: 0.25rem 0 0; color: var(--amber); font-weight: 500; }
+.why { margin: 0.9rem 0 1.4rem; border-left: 3px solid var(--accent); padding-left: 0.8rem; max-width: 52ch; }
+.timeline { position: relative; height: 6px; background: var(--surface); border-radius: 3px; overflow: visible; }
+.timeline-fill { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 3px; transition: width 0.5s linear; }
+.timeline-start { position: absolute; top: -5px; width: 2px; height: 16px; background: var(--amber); border-radius: 1px; }
+.clock { margin: 0.3rem 0 0.8rem; font-variant-numeric: tabular-nums; }
+.transport { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.transport .linkish { margin-left: 0.5rem; }
+.decide { display: grid; grid-template-columns: 1fr 1.6fr; gap: 0.75rem; margin-top: 1.75rem; max-width: 30rem; }
+.decide .btn { justify-content: center; padding: 1rem 1.4rem; font-size: var(--step-1); }
+.summary { padding: 2rem 0; }
+.top-sources { padding-left: 1.2rem; margin: 0 0 1.5rem; }
+@media (max-width: 760px) {
+  .card { grid-template-columns: 1fr; }
+  .cover { max-width: 20rem; }
+}

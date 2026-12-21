@@ -1,0 +1,5 @@
+{"items": [
+  {"id": "alb_new", "name": "Reborn", "album_type": "single", "release_date": "2026-03-01", "release_date_precision": "day", "artists": [{"id": "a1", "name": "Tinlicker"}], "images": [{"url": "https://i.scdn.co/image/new"}]},
+  {"id": "alb_mid", "name": "God In You", "album_type": "single", "release_date": "2025-06", "release_date_precision": "month", "artists": [{"id": "a1", "name": "Tinlicker"}], "images": []},
+  {"id": "alb_old", "name": "This Is Not Our Universe", "album_type": "album", "release_date": "2024", "release_date_precision": "year", "artists": [{"id": "a1", "name": "Tinlicker"}], "images": []}
+], "next": null}
