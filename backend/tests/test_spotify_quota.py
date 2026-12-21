@@ -47,3 +47,35 @@ def test_release_tracks_falls_back_to_deezer_on_quota(ctx, catalog, deezer, monk
         sp_track("rx", "Reborn - Extended Mix", "Tinlicker", "sp_Tinlicker", duration_ms=360_000)]
     got = release_tracks(ctx, catalog.albums["t_new"])
     assert [t["id"] for t in got] == ["rx"]
+
+
+# --- tryb deweloperski: limit stron katalogu Spotify to max 10 ("Invalid limit" przy 50) -------
+
+from datetime import date  # noqa: E402
+
+from digger.spotify.api import SpotifyApi  # noqa: E402
+
+
+def _album_page(ids_dates, nxt):
+    return {"items": [{"id": i, "release_date": d} for i, d in ids_dates], "next": nxt}
+
+
+def test_artist_albums_use_limit_10_and_stop_after_window(client_factory, respx_mock):
+    seen = []
+
+    def handler(request):
+        limit = int(request.url.params["limit"])
+        seen.append(limit)
+        if limit > 10:
+            return httpx.Response(400, json={"error": {"status": 400, "message": "Invalid limit"}})
+        off = int(request.url.params["offset"])
+        if off == 0:
+            return httpx.Response(200, json=_album_page([("n1", "2026-11-01"), ("n2", "2026-09-01")], "more"))
+        if off == 2:
+            return httpx.Response(200, json=_album_page([("o1", "2020-01-01"), ("o2", "2019-01-01")], "more"))
+        raise AssertionError("pobrano stronę spoza okna dat")
+
+    respx_mock.get("https://sp.test/artists/A/albums").mock(side_effect=handler)
+    c, _ = client_factory(base_url="https://sp.test")
+    got = SpotifyApi(c).artist_albums("A", date(2026, 1, 1))
+    assert [a["id"] for a in got] == ["n1", "n2"] and set(seen) == {10}

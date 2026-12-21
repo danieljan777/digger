@@ -16,6 +16,7 @@ def pad_date(d: str) -> str:
     return "-".join(parts[:3])
 
 
+CATALOG_PAGE = 10  # maks. limit stron katalogu w trybie deweloperskim Spotify (50 → 400 „Invalid limit”)
 CATALOG_TTL_S = 86400  # katalog (wyszukiwanie, albumy) zmienia się wolno, a limity trybu deweloperskiego są małe
 
 
@@ -76,14 +77,16 @@ class SpotifyApi:
     def artist_albums(self, artist_id: str, since: date) -> list[dict]:
         since_s = since.isoformat()
         albums = []
-        for a in self._pages(f"/artists/{artist_id}/albums", {"include_groups": "album,single", "limit": 50},
+        # tryb deweloperski Spotify: limit stron max 10; lista idzie od najnowszych, więc kończymy na pierwszym starym
+        for a in self._pages(f"/artists/{artist_id}/albums", {"include_groups": "album,single", "limit": CATALOG_PAGE},
                             ttl=CATALOG_TTL_S):
-            if pad_date(a.get("release_date", "")) >= since_s:
-                albums.append(a)
+            if pad_date(a.get("release_date", "")) < since_s:
+                break
+            albums.append(a)
         return albums
 
     def album_tracks(self, album_id: str) -> list[dict]:
-        return list(self._pages(f"/albums/{album_id}/tracks", {"limit": 50}, ttl=CATALOG_TTL_S))
+        return list(self._pages(f"/albums/{album_id}/tracks", {"limit": CATALOG_PAGE}, ttl=CATALOG_TTL_S))
 
     def search_artist(self, name: str) -> dict | None:
         target = fold(name)
