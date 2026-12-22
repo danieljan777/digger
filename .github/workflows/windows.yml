@@ -1,0 +1,65 @@
+name: Paczka Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/windows-app]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: packaging/constraints.txt
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Zależności
+        run: pip install -c packaging/constraints.txt -e ".[dev]" pyinstaller
+
+      - name: Frontend (testy i build)
+        working-directory: frontend
+        run: |
+          npm ci
+          npx vitest run
+          npm run build
+
+      - name: Testy backendu
+        run: pytest -q
+
+      - name: Digger.exe
+        run: pyinstaller --noconfirm packaging/digger.spec
+
+      - name: Self-test zbudowanej paczki
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $env:LOCALAPPDATA = "$env:RUNNER_TEMP\selftest"
+          $p = Start-Process -FilePath dist\Digger\Digger.exe -ArgumentList '--self-test' -Wait -PassThru
+          Get-Content "$env:LOCALAPPDATA\Digger\digger.log" -ErrorAction SilentlyContinue
+          exit $p.ExitCode
+
+      - name: Instrukcja i kontrola zawartości
+        shell: pwsh
+        run: |
+          Copy-Item packaging\CZYTAJ.txt dist\Digger\
+          $bad = Get-ChildItem dist -Recurse -File -Force |
+            Where-Object { $_.Name -like '.env*' -or $_.Extension -eq '.db' }
+          if ($bad) { $bad.FullName; throw 'W paczce są pliki z danymi użytkownika' }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Digger-windows
+          path: dist/
+          if-no-files-found: error

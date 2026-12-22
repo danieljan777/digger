@@ -1,0 +1,38 @@
+DIGGER - świeża muzyka z okolic tego, czego słuchasz
+====================================================
+
+CZEGO POTRZEBUJESZ
+  * Windows 10 lub 11
+  * konto Spotify Premium
+  * Google Chrome (bez niego Digger użyje Microsoft Edge)
+
+URUCHOMIENIE
+  1. Rozpakuj cały plik ZIP, np. do folderu Dokumenty.
+     Nie uruchamiaj programu bezpośrednio z wnętrza ZIP-a.
+  2. Otwórz folder Digger i kliknij dwukrotnie Digger.exe.
+  3. Windows może ostrzec "System Windows ochronił ten komputer", bo program nie ma
+     płatnego podpisu. Kliknij "Więcej informacji", potem "Uruchom mimo to".
+     Rób tak tylko z paczką od osoby, której ufasz.
+
+PIERWSZE LOGOWANIE
+  Najłatwiej: poproś osobę, od której masz Diggera, o Client ID.
+  Ta osoba musi też dopisać Twój e-mail ze Spotify w swojej aplikacji:
+  developer.spotify.com/dashboard -> aplikacja -> User Management (maksymalnie 5 osób).
+  Wklej Client ID w Diggerze, kliknij "Zapisz", a potem "Połącz ze Spotify".
+
+  Albo załóż własną aplikację (wymaga Premium):
+  1. developer.spotify.com/dashboard -> Create app
+  2. Redirect URI, dokładnie: http://127.0.0.1:8787/callback
+  3. Zaznacz "Web API" i "Web Playback SDK", zapisz.
+  4. Skopiuj Client ID i wklej w Diggerze.
+
+NA CO DZIEŃ
+  * Zamknięcie okna kończy program.
+  * "Wyloguj" usuwa z komputera Twój zaimportowany gust, porcje i oceny.
+    Playlisty w Spotify zostają.
+  * Dane programu: %LOCALAPPDATA%\Digger (wklej w pasek adresu Eksploratora).
+
+GDY COŚ NIE DZIAŁA
+  * Spotify odmawia dostępu (403): Twojego konta nie ma na liście User Management.
+  * "Port 8787 zajmuje inny program": zamknij ten program lub uruchom komputer ponownie.
+  * Inne błędy: plik digger.log w folderze danych.
