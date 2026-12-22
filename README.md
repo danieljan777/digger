@@ -15,6 +15,22 @@ bierzesz, tym częściej je pyta.
 - Python 3.11, Node.js 24
 - Przeglądarka z obsługą DRM (Chrome, Firefox, Edge). Bez niej Digger zagra na innym urządzeniu ze Spotify.
 
+## Windows
+
+Dla osoby bez Pythona i Node.js jest gotowa paczka `Digger-windows.zip`: rozpakować i kliknąć `Digger\\Digger.exe`.
+Program otwiera okno w Chrome (zapas: Edge), a przy pierwszym uruchomieniu pyta o Client ID. Dane trzyma w
+`%LOCALAPPDATA%\\Digger`. Instrukcja dla odbiorcy jest w paczce (`CZYTAJ.txt`).
+
+Paczkę buduje GitHub Actions (`.github/workflows/windows.yml`, ręcznie: Actions → „Paczka Windows” → Run workflow).
+Pobranie ostatniej:
+
+```bash
+gh run download --name Digger-windows --dir Digger-windows
+```
+
+W paczce nie ma `.env`, bazy ani Twojego Client ID. Aplikacja Spotify w trybie deweloperskim wpuszcza najwyżej 5 osób:
+jeśli ktoś ma użyć Twojego Client ID, dopisz jego e-mail w User Management.
+
 ## Aplikacja w Spotify for Developers
 
 1. Wejdź na https://developer.spotify.com/dashboard i utwórz aplikację, np. „Digger”.
@@ -28,7 +44,7 @@ bierzesz, tym częściej je pyta.
 cp .env.example .env
 ```
 
-Uzupełnij w `.env`:
+Zamiast `.env` można wpisać Client ID na ekranie startowym (zapisze się w bazie). Uzupełnij w `.env`:
 
 | Zmienna | Co wpisać |
 |---|---|
