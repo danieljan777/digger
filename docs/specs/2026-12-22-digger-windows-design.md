@@ -11,16 +11,16 @@ Spotify i kopać z **własnego** gustu. Bez Pythona, Node i edytowania plików.
 
 | Wariant | Kompromis |
 |---|---|
-| A. `Digger.exe` (PyInstaller) + okno Edge w trybie aplikacji | bez przepisywania; duża paczka, budowanie na Windows |
+| A. `Digger.exe` (PyInstaller) + okno Chrome w trybie aplikacji | bez przepisywania; duża paczka, budowanie na Windows |
 | B. Skrypt instalujący Pythona i Node | mało pracy, kłopotliwe dla odbiorcy |
 | C. Electron / Tauri | prawdziwy instalator; dużo pracy, Electron bez DRM nie zagra przez Web Playback SDK |
 
-**Wybrany: A.**
+**Wybrany: A**, z Chrome jako przeglądarką (odbiorca ma go zainstalowanego).
 
 ## Zakres
 
-1. **Uruchamianie.** `Digger.exe` startuje serwer na `127.0.0.1:8787` i otwiera Edge (`--app=…`, własny
-   `--user-data-dir`). Zamknięcie okna kończy program. Drugie uruchomienie tylko otwiera okno działającej
+1. **Uruchamianie.** `Digger.exe` startuje serwer na `127.0.0.1:8787` i otwiera Chrome (`--app=…`, własny
+   `--user-data-dir`); gdy Chrome'a nie ma, Edge (jest w każdym Windows). Zamknięcie okna kończy program. Drugie uruchomienie tylko otwiera okno działającej
    instancji. Port zajęty przez coś innego → czytelny komunikat (port jest częścią Redirect URI, nie zmieniamy go).
 2. **Pierwsze uruchomienie.** Brak Client ID → ekran z krótką instrukcją (Redirect URI do skopiowania) i polem
    na Client ID. Zapis w bazie. `.env` / zmienne środowiskowe nadal działają i mają pierwszeństwo (Linux bez zmian).
@@ -54,9 +54,9 @@ Spotify i kopać z **własnego** gustu. Bez Pythona, Node i edytowania plików.
 
 1. PyInstaller + librosa/numba: czy zbudowany `.exe` w ogóle liczy BPM. Test w CI: tryb `--self-test`
    analizujący wygenerowany sygnał.
-2. Edge potrafi zostać w tle po zamknięciu okna, więc program mógłby się nie kończyć. Okno uruchamiamy z
+2. Przeglądarka potrafi zostać w tle po zamknięciu okna, więc program mógłby się nie kończyć. Okno uruchamiamy z
    wyłączonym trybem tła; jeśli to nie wystarczy, serwer kończy się, gdy strona przestaje się odzywać.
-3. Web Playback SDK w oknie Edge `--app`: da się sprawdzić tylko na prawdziwym Windows, ręcznie.
+3. Web Playback SDK w oknie Chrome `--app`: da się sprawdzić tylko na prawdziwym Windows, ręcznie.
 
 ## Testy
 
