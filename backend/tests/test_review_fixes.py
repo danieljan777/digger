@@ -323,6 +323,7 @@ import os  # noqa: E402
 import threading  # noqa: E402
 
 
+@pytest.mark.skipif(not hasattr(os, "PRIO_PROCESS"), reason="obniżanie priorytetu wątku działa tylko na POSIX")
 def test_batch_thread_runs_at_low_priority(db, ctx, monkeypatch):
     calls = []
     monkeypatch.setattr(os, "setpriority", lambda which, who, prio: calls.append((which, who, prio)), raising=False)

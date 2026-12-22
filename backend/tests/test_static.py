@@ -18,10 +18,10 @@ def _client(tmp_path, dist):
 def app_client_with_dist(tmp_path):
     dist = tmp_path / "dist"
     (dist / "assets").mkdir(parents=True)
-    (dist / "index.html").write_text("<!doctype html><title>Digger</title>")
-    (dist / "assets" / "app.js").write_text("console.log(1)")
-    (dist / "favicon.svg").write_text("<svg/>")
-    (tmp_path / "secret.txt").write_text("nie dla przeglądarki")
+    (dist / "index.html").write_text("<!doctype html><title>Digger</title>", encoding="utf-8")
+    (dist / "assets" / "app.js").write_text("console.log(1)", encoding="utf-8")
+    (dist / "favicon.svg").write_text("<svg/>", encoding="utf-8")
+    (tmp_path / "secret.txt").write_text("nie dla przeglądarki", encoding="utf-8")
     return _client(tmp_path, dist)
 
 
