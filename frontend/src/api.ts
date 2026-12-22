@@ -4,6 +4,9 @@ export type Stream = 'electronic' | 'polish'
 export type StreamFilter = Stream | 'excluded' | 'unassigned'
 export type Action = 'take' | 'skip'
 
+export interface AuthStatus {
+  connected: boolean; configured: boolean; client_id_locked: boolean; redirect_uri: string
+}
 export interface Playlist { id: string; name: string; tracks: number }
 export interface ImportResult { artists: number; known_tracks: number }
 export interface Artist {
@@ -61,7 +64,11 @@ async function request<T>(path: string, init?: { method?: string; body?: unknown
   return body as T
 }
 
-export const authStatus = () => request<{ connected: boolean }>('/api/auth/status')
+export const authStatus = () => request<AuthStatus>('/api/auth/status')
+export const saveClientId = (clientId: string) =>
+  request<null>('/api/auth/client-id', { method: 'PUT', body: { client_id: clientId } })
+export const logout = () => request<null>('/api/auth/logout', { method: 'POST', body: { confirm: true } })
+export const ping = () => request<{ app: string }>('/api/ping')
 export const getToken = async () => (await request<{ access_token: string }>('/api/auth/token')).access_token
 export const myPlaylists = () => request<Playlist[]>('/api/playlists')
 export const importProfile = (seedPlaylistId?: string) =>

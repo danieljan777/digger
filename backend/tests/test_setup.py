@@ -177,3 +177,8 @@ def test_logout_needs_confirmed_json(tmp_path, kw):
 def test_login_lets_you_pick_another_account(tmp_path):
     client, _, _ = make(tmp_path, client_id=CID)
     assert "show_dialog=true" in client.get("/api/auth/login").headers["location"]
+
+
+def test_ping_identifies_digger(tmp_path):
+    client, _, _ = make(tmp_path)
+    assert client.get("/api/ping").json() == {"app": "digger"}

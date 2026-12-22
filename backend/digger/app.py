@@ -182,6 +182,10 @@ def create_app(settings: Settings, conn_factory: Callable[[], sqlite3.Connection
             return back_to_page("failed")
         return back_to_page()
 
+    @app.get("/api/ping")
+    def ping():  # po tym program na Windows poznaje działającego Diggera i że okno jest wciąż otwarte
+        return {"app": "digger"}
+
     @app.get("/api/auth/status")
     def status():
         return {"connected": state.store.is_connected(), "configured": bool(state.settings.spotify_client_id),

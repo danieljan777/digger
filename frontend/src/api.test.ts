@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createBatch, decide, onDisconnected, putSettings } from './api'
+import { createBatch, decide, logout, onDisconnected, putSettings, saveClientId } from './api'
 
 function mockFetch(status: number, body?: unknown) {
   const f = vi.fn(async (_url: string, _init?: RequestInit) => new Response(body === undefined ? null : JSON.stringify(body), { status }))
@@ -17,6 +17,16 @@ describe('api', () => {
     await expect(decide(1, 0, 'take')).resolves.toBe('ok')
     expect(f.mock.calls[0][0]).toBe('/api/batches/1/items/0/decision')
     expect(JSON.parse(f.mock.calls[0][1]!.body as string)).toEqual({ action: 'take' })
+  })
+
+  it('saveClientId and logout send JSON', async () => {
+    const f = mockFetch(204)
+    await saveClientId('abc')
+    await logout()
+    expect([f.mock.calls[0][0], f.mock.calls[0][1]!.method, JSON.parse(f.mock.calls[0][1]!.body as string)])
+      .toEqual(['/api/auth/client-id', 'PUT', { client_id: 'abc' }])
+    expect([f.mock.calls[1][0], f.mock.calls[1][1]!.method, JSON.parse(f.mock.calls[1][1]!.body as string)])
+      .toEqual(['/api/auth/logout', 'POST', { confirm: true }])
   })
 
   it('createBatch sends stream and bpm', async () => {
