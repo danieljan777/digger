@@ -93,7 +93,7 @@ def test_token_endpoint_401_when_disconnected(app_client):
 
 
 def test_status_endpoint(app_client):
-    assert app_client.get("/api/auth/status").json() == {"connected": False}
+    assert app_client.get("/api/auth/status").json()["connected"] is False
 
 
 def test_login_redirects_to_spotify(app_client):
@@ -102,4 +102,5 @@ def test_login_redirects_to_spotify(app_client):
 
 
 def test_callback_rejects_bad_state(app_client):
-    assert app_client.get("/callback?code=x&state=zly", follow_redirects=False).status_code == 400
+    r = app_client.get("/callback?code=x&state=zly", follow_redirects=False)
+    assert (r.status_code, r.headers["location"]) == (302, "/?login=failed")

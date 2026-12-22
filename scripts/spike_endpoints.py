@@ -20,6 +20,9 @@ from digger.spotify.auth import TokenStore  # noqa: E402
 
 def main() -> int:
     settings = load_settings()
+    if not settings.spotify_client_id:
+        print("Brak SPOTIFY_CLIENT_ID w .env", file=sys.stderr)
+        return 1
     conn = connect(settings.db_path)
     store = TokenStore(conn, settings)
     if not store.is_connected():

@@ -43,6 +43,7 @@ def authorize_url(settings: Settings, state: str, challenge: str) -> str:
         "code_challenge": challenge,
         "state": state,
         "scope": SCOPES,
+        "show_dialog": "true",  # po wylogowaniu można wybrać inne konto
     })
 
 
@@ -68,6 +69,10 @@ class TokenStore:
     def _clear(self) -> None:
         self.conn.execute("delete from auth")
         self.conn.commit()
+
+    def clear(self) -> None:
+        with self._lock:
+            self._clear()
 
     def _post_token(self, data: dict) -> dict:
         resp = self._http.post(TOKEN_URL, data={**data, "client_id": self.settings.spotify_client_id},

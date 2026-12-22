@@ -1,11 +1,8 @@
-import pytest
-
 from digger.config import load_settings
 
 
-def test_load_settings_requires_client_id():
-    with pytest.raises(ValueError, match="SPOTIFY_CLIENT_ID"):
-        load_settings({"MB_CONTACT": "https://x"})
+def test_load_settings_without_client_id_waits_for_setup_screen():
+    assert load_settings({"MB_CONTACT": "https://x"}).spotify_client_id == ""
 
 
 def test_load_settings_defaults():

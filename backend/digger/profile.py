@@ -88,3 +88,15 @@ def import_profile(conn: sqlite3.Connection, sp, seed_playlist_id: str | None) -
                      (norm_key(names, t.get("name", "")), tid))
     conn.commit()
     return {"artists": len(artist_names), "known_tracks": len(tracks)}
+
+
+# kolejność ma znaczenie (klucze obce)
+_PROFILE_TABLES = ("decision", "batch_item", "batch", "track", "source", "artist", "known_track", "playlist")
+
+
+def wipe_profile(conn: sqlite3.Connection) -> None:
+    """Wylogowanie: usuwa wszystko, co należy do konta. Zostają Client ID i cache katalogu (publiczne dane)."""
+    for table in _PROFILE_TABLES:
+        conn.execute(f"delete from {table}")
+    conn.execute("delete from settings where key != 'spotify_client_id'")
+    conn.commit()

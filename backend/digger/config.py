@@ -31,10 +31,8 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     if env is None:
         env = {**dotenv_values(".env"), **os.environ}
     client_id = (env.get("SPOTIFY_CLIENT_ID") or "").strip()
-    if not client_id:
-        raise ValueError("Brak SPOTIFY_CLIENT_ID w .env — wpisz Client ID aplikacji ze Spotify for Developers.")
     return Settings(
-        spotify_client_id=client_id,
+        spotify_client_id=client_id,  # pusty → użytkownik poda go na ekranie startowym
         mb_contact=(env.get("MB_CONTACT") or "https://github.com/digger").strip(),
         lastfm_api_key=(env.get("LASTFM_API_KEY") or "").strip() or None,
         db_path=Path(env.get("DIGGER_DB") or "data/digger.db"),
