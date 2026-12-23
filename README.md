@@ -9,26 +9,25 @@ remixerzy i współpracownicy, „dwa kroki” od artystów, którzy już trafia
 liczone jest lokalnie z 30-sekundowych podglądów Deezera. Digger uczy się, które źródła trafiają: im częściej coś
 bierzesz, tym częściej je pyta.
 
+*A local app that digs up fresh tracks around your Spotify taste and lets you audition them instantly. Polish UI.*
+
 ## Wymagania
 
 - Konto Spotify **Premium** (odtwarzanie w przeglądarce działa tylko z Premium)
-- Python 3.11, Node.js 24
+- Python 3.11 lub nowszy, Node.js 24
+- `git`; polecenia poniżej są dla Linuksa
 - Przeglądarka z obsługą DRM (Chrome, Firefox, Edge). Bez niej Digger zagra na innym urządzeniu ze Spotify.
 
 ## Windows
 
-Dla osoby bez Pythona i Node.js jest gotowa paczka `Digger-windows.zip`: rozpakować i kliknąć `Digger\\Digger.exe`.
+Paczka `Digger-windows.zip` działa bez Pythona i Node.js: rozpakuj ją i uruchom `Digger\Digger.exe`.
 Program otwiera okno w Chrome (zapas: Edge), a przy pierwszym uruchomieniu pyta o Client ID. Dane trzyma w
-`%LOCALAPPDATA%\\Digger`. Instrukcja dla odbiorcy jest w paczce (`CZYTAJ.txt`).
+`%LOCALAPPDATA%\Digger`. Instrukcja dla odbiorcy jest w paczce (`CZYTAJ.txt`).
 
-Paczkę buduje GitHub Actions (`.github/workflows/windows.yml`, ręcznie: Actions → „Paczka Windows” → Run workflow).
-Pobranie ostatniej:
+Paczkę buduje GitHub Actions. Aby zbudować własną, zrób fork repozytorium, a potem wybierz w nim
+Actions → „Paczka Windows” → Run workflow. Gotowy plik pobierzesz ze strony tego uruchomienia.
 
-```bash
-gh run download --name Digger-windows --dir Digger-windows
-```
-
-W paczce nie ma `.env`, bazy ani Twojego Client ID. Aplikacja Spotify w trybie deweloperskim wpuszcza najwyżej 5 osób:
+W paczce nie ma `.env`, bazy ani Client ID. Aplikacja Spotify w trybie deweloperskim wpuszcza najwyżej 5 osób:
 jeśli ktoś ma użyć Twojego Client ID, dopisz jego e-mail w User Management.
 
 ## Aplikacja w Spotify for Developers
@@ -58,7 +57,9 @@ Plik `.env` jest w `.gitignore` i nie trafia do repozytorium.
 ## Instalacja
 
 ```bash
-python3.11 -m venv .venv
+git clone https://github.com/danieljan777/digger.git
+cd digger
+python3 -m venv .venv
 .venv/bin/pip install -e '.[dev]'
 npm --prefix frontend ci
 ```
@@ -130,3 +131,12 @@ przyciskiem → **Dodaj do playlisty** → **Nowa playlista**. Przy imporcie gus
 
 Digger działa tylko na tym komputerze: serwer nasłuchuje wyłącznie na `127.0.0.1`, tokeny Spotify są w lokalnej bazie
 SQLite. Do Deezera i MusicBrainz idą tylko nazwy artystów, tytuły i kody ISRC.
+
+## Zastrzeżenie
+
+Projekt do użytku prywatnego i niekomercyjnego. Każdy użytkownik odpowiada za przestrzeganie regulaminów Spotify,
+Deezera i MusicBrainz. Projekt nie jest powiązany z żadną z tych usług.
+
+## Licencja
+
+[MIT](LICENSE)

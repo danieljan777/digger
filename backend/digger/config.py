@@ -33,7 +33,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     client_id = (env.get("SPOTIFY_CLIENT_ID") or "").strip()
     return Settings(
         spotify_client_id=client_id,  # pusty → użytkownik poda go na ekranie startowym
-        mb_contact=(env.get("MB_CONTACT") or "https://github.com/digger").strip(),
+        mb_contact=(env.get("MB_CONTACT") or "https://github.com/danieljan777/digger").strip(),
         lastfm_api_key=(env.get("LASTFM_API_KEY") or "").strip() or None,
         db_path=Path(env.get("DIGGER_DB") or "data/digger.db"),
         frontend_url=(env.get("FRONTEND_URL") or "/").strip(),
